@@ -1,0 +1,18 @@
+{
+  "name": "nva",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "node server/index.mjs",
+    "start": "vite build && node -e \"process.env.NODE_ENV='production'; import('./server/index.mjs')\"",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  },
+  "devDependencies": {
+    "vite": "^6.0.6"
+  }
+}
