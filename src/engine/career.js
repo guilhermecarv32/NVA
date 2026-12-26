@@ -194,7 +194,7 @@ function bumpRel(save, key, delta) {
 function maybeEvent(save) {
   if (save.event || Math.random() > 0.18) return;
   if (Math.random() < 0.4) {
-    save.event = { type: "choice", a: "family", b: "team", cost: 8 };
+    save.event = { type: "choice", a: "family", b: "team", cost: 8, scene: randInt(0, 1) };
     return;
   }
   const pool = [
@@ -207,7 +207,7 @@ function maybeEvent(save) {
     pool.push({ type: "binary", id: "partner", rel: "partner", cost: 8, good: 8, bad: -6 });
     pool.push({ type: "binary", id: "agent", rel: "agent", cost: 5, good: 5, bad: -4 });
   }
-  save.event = pick(pool);
+  save.event = { ...pick(pool), scene: randInt(0, 1) };
 }
 
 export function resolveEvent(save, accept) {
@@ -561,6 +561,7 @@ function pushProbe(save) {
     minutes: randInt(40, 90),
     pay: randInt(40, 90),
     prestige: randInt(40, 90),
+    scene: randInt(0, 1),
   });
 }
 

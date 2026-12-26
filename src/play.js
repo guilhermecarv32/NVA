@@ -3,10 +3,19 @@ import { currentTeamName } from "./engine/career.js";
 import { matchDifficulty, momentCount, pickMomentKind, willStartOnCourt } from "./engine/match.js";
 import { clamp } from "./engine/util.js";
 import { teamKits } from "./ui/kits.js";
-import { createCourtView, playMomentFx } from "./ui/nva-fx/index.js";
+import { playMomentFx } from "./ui/nva-fx/index.js";
+
+const SPEEDS = [
+  { rate: 1, label: ">" },
+  { rate: 3, label: ">>" },
+  { rate: 5, label: ">>>" },
+];
 
 function speedOf(save) {
-  return save.player.matchSpeed || 1;
+  const saved = save.player.matchSpeed || 1;
+  if (saved >= 4) return 5;
+  if (saved >= 1.4) return 3;
+  return 1;
 }
 
 function wait(ms, save) {
@@ -27,7 +36,6 @@ export async function playMoment(root, save, kits, _decide, score) {
   const r = await playMomentFx(root.firstElementChild, kind, {
     kit: kits.mineKit,
     oppKit: kits.oppKit,
-    speed: speedOf(save),
     lives: null,
     score,
     level: clamp((save.player.overall - 30) / 90, 0, 0.6),
@@ -47,9 +55,15 @@ function lineFor(save, opp, homeTurn) {
   const name = save.player.name;
   const oppName = opp.city ? `${opp.city} ${opp.name}` : opp.name;
   const pool = homeTurn
-    ? [t("lineWatch").replace("{name}", name), t("lineBuild"), t("lineRally")]
-    : [t("lineOppServe").replace("{opp}", oppName), t("lineOppDef"), t("lineAlive")];
-  return { text: pool[Math.floor(Math.random() * pool.length)], mine: homeTurn };
+    ? ["lineWatch", "lineBuild", "lineRally", "lineHomeServe", "lineHomeDig", "lineHomeSet", "lineHomeBlock", "lineHomeTip", "lineHomePipe", "lineHomeCover"]
+    : ["lineOppServe", "lineOppDef", "lineAlive", "lineOppAttack", "lineOppBlock", "lineOppAce", "lineOppSave", "lineOppError", "lineOppLong", "lineOppQuick"];
+  const key = pool[Math.floor(Math.random() * pool.length)];
+  const text = t(key).replace("{name}", name).replace("{opp}", oppName);
+  return { text, mine: homeTurn };
+}
+
+async function playRally(save) {
+  await wait(280, save);
 }
 
 export async function playInteractiveMatch(root, save, opp, home, onBenchSim, onLeave, onPersist) {
@@ -67,7 +81,6 @@ export async function playInteractiveMatch(root, save, opp, home, onBenchSim, on
   let leftMatch = false;
   let pointNo = 0;
   let mounted = false;
-  let court = null;
   let call = "";
   const feed = [];
 
@@ -84,13 +97,12 @@ export async function playInteractiveMatch(root, save, opp, home, onBenchSim, on
             <strong id="scB">${b}</strong>
           </div>
           <div class="row speed">
-            ${[1, 1.5, 2].map((s) => `<button class="btn ${speedOf(save) === s ? "on" : ""}" data-spd="${s}">${s}x</button>`).join("")}
+            ${SPEEDS.map((s) => `<button class="btn ${speedOf(save) === s.rate ? "on" : ""}" data-spd="${s.rate}" aria-label="${t("speed")} ${s.label}">${s.label}</button>`).join("")}
           </div>
         </div>
         <div class="energy-strip"><i style="width:${save.player.energy}%"></i><span>${t("energy")} ${save.player.energy}</span></div>
         <div class="match-names"><span>${mineName}</span><span id="courtState">${onCourt ? t("court") : t("bench")}</span><span>${oppName}</span></div>
-        <div class="match-court"><canvas class="court" id="live"></canvas></div>
-        <p class="call" id="call">${call}</p>
+        <div class="feed" id="feed">${feed.slice(-7).map((x) => `<p class="${x.mine ? "mine" : "opp"}"><b>${x.n}</b>${x.text}</p>`).join("")}</div>
         ${!onCourt ? `<button class="btn" id="simbench">${t("simBench")}</button>` : ""}
         <div class="match-dock">
           <div class="icon-row" id="effortRow">
@@ -132,15 +144,10 @@ export async function playInteractiveMatch(root, save, opp, home, onBenchSim, on
     if (scSet) scSet.textContent = `${t("setN")} ${setNo} · ${setsFor}–${setsAgainst}`;
     const courtState = root.querySelector("#courtState");
     if (courtState) courtState.textContent = onCourt ? t("court") : t("bench");
-    const callEl = root.querySelector("#call");
-    if (callEl) callEl.textContent = call;
+    const feedEl = root.querySelector("#feed");
+    if (feedEl) feedEl.innerHTML = feed.slice(-7).map((x) => `<p class="${x.mine ? "mine" : "opp"}"><b>${x.n}</b>${x.text}</p>`).join("");
     const bench = root.querySelector("#simbench");
     if (bench) bench.onclick = () => { skipBench = true; onBenchSim?.(); };
-    const live = root.querySelector("#live");
-    if (live) {
-      court = createCourtView(live, { kit: kits.mineKit, oppKit: kits.oppKit });
-      court.draw();
-    }
   };
 
   const openMoment = () => {
@@ -170,7 +177,7 @@ export async function playInteractiveMatch(root, save, opp, home, onBenchSim, on
         call = line.text;
         feed.push({ ...line, n: pointNo });
         paint(set, a, b);
-        if (!skipBench) await court?.rally(false, speedOf(save));
+        if (!skipBench) await playRally(save);
         if (leftMatch) return null;
         if (!skipBench && Math.random() < 0.08 && !entered) {
           onCourt = true;
@@ -222,11 +229,16 @@ export async function playInteractiveMatch(root, save, opp, home, onBenchSim, on
       const homePoint = Math.random() < p;
       if (homePoint) a += 1;
       else b += 1;
-      const line = lineFor(save, opp, homePoint);
-      call = line.text;
-      feed.push({ ...line, n: pointNo });
-      paint(set, a, b);
-      await court?.rally(homePoint, speedOf(save));
+      if (Math.random() < 0.45) {
+        const line = lineFor(save, opp, homePoint);
+        call = line.text;
+        feed.push({ ...line, n: pointNo });
+        paint(set, a, b);
+        await playRally(save);
+      } else {
+        paint(set, a, b);
+        await wait(160, save);
+      }
       if (leftMatch) return null;
 
       if (onCourt && momentsLeft === 0 && Math.random() < 0.04 && !left && a + b > 8) {

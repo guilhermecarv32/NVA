@@ -64,7 +64,7 @@ export function playServe(container, options = {}) {
   const labels = { ...LABELS, ...options.labels };
   const kit = options.kit || { shirt: "#e4b23c", trim: "#1a1404" };
   const oppKit = options.oppKit || { shirt: "#2f6fed", trim: "#0c2250" };
-  const speed = options.speed || 1;
+  const speed = 1;
   const lives = options.lives ?? 3;
 
   const canvas = document.createElement("canvas");
@@ -293,7 +293,7 @@ export function playServe(container, options = {}) {
     hud(labels.aim);
   }
 
-  const closeDuration = () => 2600 / speed;
+  const closeDuration = () => 4200 / speed;
 
   function closeBall(u) {
     const r = Math.min(52, w * 0.125);

@@ -26,7 +26,7 @@ function createStage(container, options) {
   const L = labels();
   const kit = options.kit || { shirt: "#e4b23c", trim: "#1a1404" };
   const oppKit = options.oppKit || { shirt: "#2f6fed", trim: "#0c2250" };
-  const speed = options.speed || 1;
+  const speed = 1;
   const night = options.night ?? options.lives === null;
   const lives = options.lives ?? 3;
 
@@ -286,7 +286,7 @@ function createStage(container, options) {
   };
 
   /** Close da bola: devolve onde e quando o jogador tocou. */
-  function close(path, hint, ms = 2200) {
+  function close(path, hint, ms = 3800) {
     let hit = null;
     let ball = null;
     let u = 0;

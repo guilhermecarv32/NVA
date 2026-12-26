@@ -39,7 +39,7 @@ async function attack(s, level) {
   blockers.forEach((b) => { b.z = 9.6; });
   scene.hint = L.aimAttack;
   const a = await s.aim(scene, spot);
-  const hit = await s.close("drop", L.hitAttack, 2100 - level * 600);
+  const hit = await s.close("drop", L.hitAttack, 4000 - level * 700);
   const power = clamp(a.power * (0.85 + hit.quality * 0.15 + hit.timing * 0.08), 0, 1);
   const reach = 3 + power * 9.5;
   const land = { x: spot.x + a.dx * reach - (hit.x || 0) * 1.2, z: spot.z + a.dz * reach };
@@ -90,7 +90,7 @@ async function setBall(s, level) {
   await s.fly(scene, { x: rand(-2.5, 2.5), z: 3, y: 0.8 }, { ...spot, y: 2 }, { ms: 1100, peak: 2.6, update: runTo(setter, spot) });
   scene.hint = wanted ? L.aimSetTarget : L.aimSet;
   const a = await s.aim(scene, spot);
-  const hit = await s.close("set", L.hitSet, 2100 - level * 600);
+  const hit = await s.close("set", L.hitSet, 4000 - level * 700);
   const reach = a.power * 6;
   const land = { x: spot.x + a.dx * reach - (hit.x || 0) * 0.8, z: spot.z + a.dz * reach };
   const hitter = nearest(wanted ? [wanted] : hitters, land);
@@ -160,7 +160,7 @@ async function receive(s, level) {
   if (reached) {
     me.pose = "dive";
     me.lean = land.x >= me.x ? 1 : -1;
-    hit = await s.close("incoming", L.hitReceive, 1700 - level * 500);
+    hit = await s.close("incoming", L.hitReceive, 3400 - level * 600);
     me.pose = "ready";
   }
   const good = !hit.missed;

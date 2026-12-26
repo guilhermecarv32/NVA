@@ -65,6 +65,7 @@ const state = {
   tutorialResult: "",
   draftPass: "",
   playGen: 0,
+  tradeAsk: false,
   createError: "",
   shopError: "",
   create: { name: "", gender: "m", position: "OH", country: "BR", number: 7 },
@@ -135,6 +136,18 @@ function nav() {
 
 function modal(html) {
   return `<div class="modal-back"><div class="card modal stack">${html}</div></div>`;
+}
+
+function fill(key, vars = {}) {
+  return Object.entries(vars).reduce((text, [name, value]) => text.replaceAll(`{${name}}`, String(value)), t(key));
+}
+
+function story(key, vars) {
+  return `<p class="story">${fill(key, vars)}</p>`;
+}
+
+function teamName(save) {
+  return currentTeamName(save);
 }
 
 function render() {
@@ -516,6 +529,7 @@ function renderCareer() {
   if (save.offers?.length) return renderOffers();
   if (save.renewOffer) return renderRenew();
   if (save.probes?.length) return renderProbes();
+  if (state.tradeAsk) return renderTradeAsk();
   if (state.page === "rank") return renderRank();
   if (state.page === "trainAttr") return renderTrainLevels();
   if (state.page === "lifeRel") return renderLifeRel();
@@ -542,8 +556,8 @@ function homeTab(save) {
   const oppName = opp ? (opp.city ? `${opp.city} ${opp.name}` : opp.name) : "—";
   return `<div class="stack">
     ${heroArt()}
-    ${save.player.warningTrade ? `<div class="card">${t("warningTrade")}</div>` : ""}
-    ${save.player.phase === "idle" ? `<div class="card stack"><strong>${t("sitSeason")}</strong><button class="btn" id="idle">${save.idleMid ? t("next") : t("midOffers")}</button></div>` : ""}
+    ${save.player.warningTrade ? `<div class="card stack">${story("storyTrade", { name: save.player.name, team: teamName(save) })}</div>` : ""}
+    ${save.player.phase === "idle" ? `<div class="card stack"><strong>${t("sitSeason")}</strong>${story(save.idleMid ? "storyIdleMid" : "storyIdle", { name: save.player.name })}<button class="btn" id="idle">${save.idleMid ? t("next") : t("midOffers")}</button></div>` : ""}
     ${fixture ? `<div class="card stack match-card broadcast">
       <div class="muted">${t("nextMatch")}</div>
       <div class="versus">
@@ -575,13 +589,15 @@ function canDeclare(save) {
 
 function eventModal(save) {
   const ev = save.event;
+  const scene = ev.scene ? 1 : 0;
+  const vars = { name: save.player.name, team: teamName(save) };
   if (ev.type === "choice") {
-    return modal(`<strong>${t("event")}</strong><div>${t("eventChoice")}</div>
+    return modal(`<strong>${t("event")}</strong>${story(`eventChoice${scene}`, vars)}
       <button class="btn primary" id="chA">${t("eventPickFamily")}</button>
       <button class="btn" id="chB">${t("eventPickTeam")}</button>`);
   }
-  const key = `event${ev.id[0].toUpperCase()}${ev.id.slice(1)}`;
-  return modal(`<strong>${t("event")}</strong><div>${t(key) || t(ev.rel)}</div>
+  const id = ev.id[0].toUpperCase() + ev.id.slice(1);
+  return modal(`<strong>${t("event")}</strong>${story(`event${id}${scene}`, vars)}
     <button class="btn primary" id="evyes">${t("accept")}</button>
     <button class="btn" id="evno">${t("refuse")}</button>`);
 }
@@ -634,7 +650,7 @@ function pageShell(title, body) {
 
 function renderRank() {
   pageShell(t("rankTitle"), `<div class="card stack">
-    <div class="muted">${t("rankText")}</div>
+    ${story("storyRank", { name: state.save.player.name, rank: rankingSpot(state.save) })}
     <div class="hero-num">#${rankingSpot(state.save)}</div>
     <div class="muted">${t("draftHint")}</div>
     <button class="btn primary" id="declare">${t("declare")}</button>
@@ -761,10 +777,21 @@ function renderGearPick() {
   });
 }
 
+function offerIntro(save) {
+  if (save.freeAgent === "deadline") return "storyOffersDeadline";
+  if (save.freeAgent) return "storyOffersFree";
+  if (save.player.phase === "idle") return "storyOffersIdle";
+  return "storyOffersHs";
+}
+
 function renderOffers() {
   const save = state.save;
+  const nva = Boolean(save.freeAgent) || save.player.phase === "nva";
   app.innerHTML = `<div class="shell stack"><div class="page-head">${backBtn()}<div class="brand">${t("offers")}</div></div>
-    ${save.offers.map((o, i) => `<div class="card stack"><strong>${o.name}</strong><div class="muted">${t("minutes")} ${o.minutes} · ${o.pay}</div>
+    <div class="card">${story(offerIntro(save), { name: save.player.name })}</div>
+    ${save.offers.map((o, i) => `<div class="card stack"><strong>${o.name}</strong>
+      ${story(nva ? "storyOfferNva" : "storyOfferCollege", { team: o.name, name: save.player.name, minutes: o.minutes, pay: o.pay, years: o.years || 1 })}
+      <div class="muted">${t("minutes")} ${o.minutes} · ${o.pay}</div>
       <button class="btn primary" data-off="${i}">${t("accept")}</button></div>`).join("")}
     <button class="btn" id="noall">${t("refuseAll")}</button></div>`;
   bindBack(() => { state.screen = "career"; state.page = null; state.tab = "home"; render(); });
@@ -774,8 +801,10 @@ function renderOffers() {
 
 function renderProbes() {
   const p = state.save.probes[0];
+  const scene = p.scene ? 1 : 0;
   app.innerHTML = `<div class="shell stack"><div class="page-head">${backBtn()}<strong>${p.name}</strong></div>
-    <div class="card stack"><button class="btn primary" id="yes">${t("accept")}</button><button class="btn" id="no">${t("refuse")}</button></div></div>`;
+    <div class="card stack">${story(`storyProbe${scene}`, { name: state.save.player.name, college: p.name })}
+      <button class="btn primary" id="yes">${t("accept")}</button><button class="btn" id="no">${t("refuse")}</button></div></div>`;
   bindBack(() => { state.save.probes.shift(); persist(); render(); });
   app.querySelector("#yes").onclick = () => { answerProbe(state.save, p.id, true); persist(); render(); };
   app.querySelector("#no").onclick = () => { answerProbe(state.save, p.id, false); persist(); render(); };
@@ -785,6 +814,7 @@ function renderDraft() {
   const d = state.save.draft;
   app.innerHTML = `<div class="shell stack"><div class="card stack">
     <div class="muted">${t("draftResult")}</div>
+    ${story(d.drafted ? "storyDraftYes" : "storyDraftNo", { name: state.save.player.name, team: d.team || "", pick: d.pick || "" })}
     <div class="hero-num">${d.drafted ? d.pick : "—"}</div>
     <div>${d.drafted ? d.team : t("undrafted")}</div>
     <button class="btn primary" id="ok">${t("follow")}</button>
@@ -792,9 +822,22 @@ function renderDraft() {
   app.querySelector("#ok").onclick = () => { confirmDraft(state.save); persist(); render(); };
 }
 
+function renderTradeAsk() {
+  const save = state.save;
+  app.innerHTML = `<div class="shell stack"><div class="page-head">${backBtn()}<div class="brand">${t("tradeAsk")}</div></div>
+    <div class="card stack">${story("storyTradeAsk", { name: save.player.name, team: teamName(save) })}
+      <button class="btn primary" id="tradeyes">${t("tradeAsk")}</button>
+      <button class="btn" id="tradeno">${t("refuse")}</button>
+    </div></div>`;
+  bindBack(() => { state.tradeAsk = false; render(); });
+  app.querySelector("#tradeyes").onclick = () => { state.tradeAsk = false; requestTrade(save); persist(); render(); };
+  app.querySelector("#tradeno").onclick = () => { state.tradeAsk = false; render(); };
+}
+
 function renderRenew() {
   const o = state.save.renewOffer;
   app.innerHTML = `<div class="shell stack"><div class="card stack">
+    ${story("storyRenew", { name: state.save.player.name, team: teamName(state.save), salary: o.salary, years: o.years })}
     <div>${t("contract")} · ${o.salary} · ${o.years} ${t("years")}</div>
     <button class="btn primary" id="stay">${t("renew")}</button>
     <button class="btn" id="more">${t("askMore")}</button>
@@ -830,7 +873,7 @@ function bindCareer(withNav = true) {
     render();
   });
   app.querySelector("#rank")?.addEventListener("click", () => { state.page = "rank"; render(); });
-  app.querySelector("#trade")?.addEventListener("click", () => { requestTrade(save); persist(); render(); });
+  app.querySelector("#trade")?.addEventListener("click", () => { state.tradeAsk = true; render(); });
   app.querySelector("#retire")?.addEventListener("click", () => { save.player.phase = "retired"; persist(); render(); });
   app.querySelector("#idle")?.addEventListener("click", () => { idleAdvance(save); persist(); render(); });
   app.querySelector("#evyes")?.addEventListener("click", () => { resolveEvent(save, true); persist(); render(); });
