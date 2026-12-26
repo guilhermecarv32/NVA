@@ -1,0 +1,142 @@
+/* Visual "arcade" por cima das classes que o jogo já usa. Importar DEPOIS de styles.css. */
+:root {
+  --fx-gold: linear-gradient(180deg, #ffe48a 0%, #f5bd2a 48%, #e09c0e 52%, #f0b524 100%);
+  --fx-blue: linear-gradient(180deg, #4d95f5 0%, #2569d4 48%, #1a54b4 52%, #2263c8 100%);
+  --fx-dark: linear-gradient(180deg, #33415a 0%, #1c2638 50%, #121a29 100%);
+  --fx-bevel: inset 0 2px 0 rgba(255,255,255,.35), inset 0 -3px 0 rgba(0,0,0,.28), 0 4px 0 #070b12, 0 8px 14px rgba(0,0,0,.4);
+}
+body {
+  background:
+    radial-gradient(rgba(255,255,255,.045) 1px, transparent 1.6px) 0 0 / 9px 9px,
+    linear-gradient(180deg, #2b3445 0%, #141b29 38%, #0c111b 100%) fixed;
+}
+body .btn, body .tile, body .level-tile, body .nav button, body .icon-pick {
+  border: 1px solid #060a11;
+  border-radius: 12px;
+  background: var(--fx-dark);
+  box-shadow: var(--fx-bevel);
+  font-style: italic;
+  font-weight: 700;
+  text-shadow: 0 1px 2px rgba(0,0,0,.6);
+  transition: transform .08s, box-shadow .08s, filter .15s;
+}
+body .btn:hover, body .tile:hover, body .level-tile:not(.locked):hover { filter: brightness(1.12); }
+body .btn:active, body .tile:active, body .level-tile:not(.locked):active, body .nav button:active, body .icon-pick:active {
+  transform: translateY(3px) scale(.98);
+  box-shadow: inset 0 2px 6px rgba(0,0,0,.45), 0 1px 0 #070b12;
+}
+body .btn.primary, body .tile.primary, body .tile.on, body .icon-pick.on, body .speed button.on {
+  background: var(--fx-gold); color: #241800; text-shadow: 0 1px 0 rgba(255,255,255,.45);
+}
+body .icon-pick.on span { color: #241800; }
+body .btn.ghost { background: var(--fx-dark); }
+body .btn.danger { background: linear-gradient(180deg, #ff8a70, #d6382a); color: #fff; }
+body .tile { background: var(--fx-blue); padding: 10px 8px; }
+body .tile span { font-size: 15px; }
+body .tile strong { font-size: 22px; color: #ffe27a; }
+body .tile.primary strong, body .tile.on strong { color: #241800; }
+body .tile .attr-art, body .tile .tile-art { filter: drop-shadow(0 3px 2px rgba(0,0,0,.45)); }
+
+body .nav {
+  gap: 7px; padding: 10px 10px calc(12px + var(--safe-b));
+  background: linear-gradient(180deg, #e8edf3, #8d99a8 7px, #222c3d 8px, #0b101a);
+  border: 0;
+}
+body .nav button { color: #fff; background: var(--fx-blue); font-size: 11px; padding: 8px 2px; }
+body .nav button .ico { width: 26px; height: 26px; filter: drop-shadow(0 2px 1px rgba(0,0,0,.5)); }
+body .nav button.on { background: var(--fx-gold); color: #241800; text-shadow: none; }
+body .nav button.on .ico { filter: none; }
+
+body .card {
+  border-radius: 14px;
+  border: 1px solid #060a11;
+  background: linear-gradient(180deg, rgba(46,58,80,.95), rgba(17,24,37,.95));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 8px 18px rgba(0,0,0,.4);
+}
+body button.card:active { transform: scale(.98); }
+body .brand { font-style: italic; text-shadow: 0 3px 0 rgba(0,0,0,.55); }
+
+body .energy-strip, body .meter {
+  background: #070b12;
+  border: 1px solid #000;
+  box-shadow: inset 0 2px 5px rgba(0,0,0,.8), 0 1px 0 rgba(255,255,255,.15);
+}
+body .energy-strip { height: 22px; }
+body .meter { height: 12px; }
+body .energy-strip i {
+  background: linear-gradient(180deg, rgba(255,255,255,.5), rgba(255,255,255,0) 50%), repeating-linear-gradient(115deg, #25b85f 0 12px, #1fa353 12px 24px);
+  transition: width .5s;
+}
+body .meter > i {
+  background: linear-gradient(180deg, rgba(255,255,255,.55), rgba(255,255,255,0) 55%), #e9a916;
+  transition: width .5s;
+}
+body .energy-strip span, body .energy-strip b { top: 2px; font-style: italic; font-weight: 700; text-shadow: 0 1px 2px #000; }
+
+body .level-grid { grid-template-columns: repeat(5, 1fr); gap: 8px; }
+body .level-tile { min-height: 62px; padding: 4px 2px; background: var(--fx-blue); font-size: 13px; animation: fx-pop .3s backwards; }
+body .level-tile .stars { font-size: 13px; letter-spacing: 0; color: #ffd83d; }
+body .level-tile.locked { opacity: 1; background: #1a2233; color: #56627a; box-shadow: inset 0 3px 8px rgba(0,0,0,.6); }
+body .level-tile.locked .stars { font-size: 0; }
+body .level-tile.locked .stars::after { content: "★★★"; font-size: 13px; color: #323d54; }
+@keyframes fx-pop { from { transform: scale(.6); opacity: 0; } 70% { transform: scale(1.07); } }
+body .level-tile:nth-child(5n+2) { animation-delay: .03s; }
+body .level-tile:nth-child(5n+3) { animation-delay: .06s; }
+body .level-tile:nth-child(5n+4) { animation-delay: .09s; }
+body .level-tile:nth-child(5n) { animation-delay: .12s; }
+@media (prefers-reduced-motion: reduce) { body .level-tile, body .card { animation: none; } }
+
+/* ---------- cabeçalho do atleta ---------- */
+body .fx-head { margin: -16px -16px 14px; padding: 12px 14px 12px; background: linear-gradient(180deg, #3b475c, #1a2232); border-bottom: 3px solid #cfd6e0; box-shadow: 0 6px 14px rgba(0,0,0,.45); display: grid; gap: 8px; }
+.fx-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.fx-badge { width: 62px; height: 62px; flex: none; border-radius: 50%; display: grid; place-items: center; color: #fff; background: radial-gradient(circle at 35% 25%, #5b9bf5, #16408f); border: 4px solid #e3e8ef; box-shadow: 0 4px 0 #070b12, inset 0 -4px 8px rgba(0,0,0,.4); }
+.fx-badge .ico { width: 32px; height: 32px; filter: drop-shadow(0 2px 1px rgba(0,0,0,.5)); }
+.fx-money { display: flex; align-items: center; gap: 6px; font-style: italic; font-weight: 700; font-size: 18px; color: #ffe27a; background: #0a0f1a; border-radius: 99px; padding: 4px 14px 4px 5px; margin-right: auto; }
+.fx-money i { width: 20px; height: 20px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff0a8, #f0ae12 60%, #a86c00); border: 1px solid #000; }
+.fx-name { display: flex; justify-content: space-between; gap: 8px; background: #0a0f1a; border-radius: 8px; padding: 5px 12px; font-style: italic; font-weight: 700; }
+.fx-name span:last-child { color: #ffd257; }
+.fx-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.fx-stat { display: flex; align-items: center; }
+.fx-stat b { font-size: 28px; line-height: 1; margin-right: -8px; z-index: 1; filter: drop-shadow(0 2px 1px #000); }
+.fx-stat.star b { color: #ffc62e; } .fx-stat.heart b { color: #e8453a; }
+.fx-stat .energy-strip { flex: 1; margin: 0; }
+body .fx-stat.star .energy-strip i { background: linear-gradient(180deg, rgba(255,255,255,.55), rgba(255,255,255,0) 55%), #e9a916; }
+body .fx-head .btn { padding: 8px 12px; font-size: 13px; }
+
+/* ---------- lista de habilidades ---------- */
+.fx-skills { display: grid; gap: 10px; }
+body .fx-skill { display: grid; grid-template-columns: 64px 1fr 40px; align-items: center; gap: 10px; text-align: left; padding: 8px 10px; }
+.fx-skill .attr-art { width: 62px; height: 48px; }
+.fx-skill span { display: flex; justify-content: space-between; font-size: 17px; text-transform: uppercase; }
+.fx-skill .meter { display: block; margin-top: 6px; }
+.fx-skill .meter > i { display: block; }
+.fx-skill em { width: 40px; height: 40px; border-radius: 9px; display: grid; place-items: center; font-style: normal; font-size: 22px; background: var(--fx-blue); box-shadow: var(--fx-bevel); }
+
+/* ---------- ilustrações, cartões e letreiro ---------- */
+body .hero-art { max-height: 200px; height: auto; border-radius: 14px; border: 2px solid #060a11; box-shadow: 0 6px 14px rgba(0,0,0,.45); }
+body .tile .tile-art { width: 100%; max-height: 92px; }
+body .item-row .art { width: 74px; }
+body .item-row, body .life-card { animation: fx-slide .3s backwards; }
+@keyframes fx-slide { from { transform: translateX(24px); opacity: 0; } }
+.fx-ticker { position: fixed; left: 50%; transform: translateX(-50%); width: min(920px, 100%); bottom: calc(var(--nav-h) + var(--safe-b) - 4px); height: 24px; overflow: hidden; background: #070b12; border-top: 1px solid #2b3650; z-index: 14; font: italic 700 12px/24px Outfit, sans-serif; white-space: nowrap; color: #dbe4f3; }
+.fx-ticker span { display: inline-block; padding-left: 100%; animation: fx-run 14s linear infinite; }
+@keyframes fx-run { to { transform: translateX(-100%); } }
+body .shell { padding-bottom: calc(var(--nav-h) + 72px + var(--safe-b)); }
+@media (prefers-reduced-motion: reduce) { .fx-ticker span { animation: none; padding-left: 12px; } body .item-row, body .life-card { animation: none; } }
+
+.fx-head, .fx-bar > *, .fx-stat, .fx-stats > * { min-width: 0; }
+.fx-stats { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+body .fx-head .lang-pop { flex: 0 1 auto; }
+body .fx-head .lang-btn { width: auto; padding: 8px 10px; font-size: 13px; white-space: nowrap; }
+body .fx-head .btn { flex: none; }
+body .fx-money { font-size: 16px; }
+body .fx-badge { width: 54px; height: 54px; }
+
+/* ---------- placar da partida ---------- */
+body .score-mid { align-items: center; gap: 4px; }
+body .score-mid strong { min-width: 40px; text-align: center; border-radius: 7px; color: #fff; background: linear-gradient(180deg, #ff4a3d, #b81414); text-shadow: 0 2px 2px #000; }
+body .score-mid strong:last-child { background: linear-gradient(180deg, #4a63ff, #14229e); }
+body .score-mid span { background: #dfe3ea; color: #151a24; border-radius: 5px; padding: 4px 6px; font: italic 700 11px Outfit, sans-serif; white-space: nowrap; }
+body .scorebar { background: transparent; }
+body .scorebar .btn { padding: 9px 10px; font-size: 13px; }
+body .match-shell, body .match-dock { background: #0c111b; }

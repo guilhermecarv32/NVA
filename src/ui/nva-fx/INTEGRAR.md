@@ -1,35 +1,25 @@
-# nva-fx: instruções para a LLM que desenvolve o jogo
+# nva-fx v3: instruções para a LLM que desenvolve o jogo
 
-Componentes visuais em JavaScript puro (Canvas 2D + CSS), sem dependências nem imagens.
+Este pacote já vem integrado. Os caminhos do zip são os do projeto.
 
 ## Instalar
-1. Copie a pasta `nva-fx/` para `src/ui/nva-fx/`.
-2. Na raiz do projeto: `git apply src/ui/nva-fx/integracao.patch`
-   (liga o tema e o novo saque no treino e na partida).
-3. Se o patch não aplicar porque o código mudou, faça as mesmas alterações à mão lendo o patch.
-4. Teste: `npm run dev`. Demonstração isolada: `/src/ui/nva-fx/demo.html`.
+1. Na raiz do projeto, extraia o zip **sobrescrevendo** os arquivos.
+2. Apague a pasta duplicada `nva-fx/` da raiz e `src/ui/nva-fx/integracao.patch`.
+3. `npm run build` e `node scripts/smoke.mjs`, depois faça o commit.
 
-## Arquivos
-| Arquivo | O que faz |
-|---|---|
-| `theme.css` | Botões, barra de navegação, cartões, barras e grade de níveis, usando as classes atuais |
-| `serve.js` | Saque completo: mira, close da bola, voo, resultado |
-| `fx.js` | Faixa animada: `showBanner(container, { title, sub, win })` |
-| `ball.js` | `drawBall3D(ctx, x, y, raio, giro, alpha)` |
-| `athlete.js` | `drawPlayer(...)` articulado, com `POSES` e `mixPose` |
-| `arena.js` | `createArena(w, h)`: torcida, placas, quadra em perspectiva e rede |
+Base: commit `bf9296a`. Se `main.js`, `play.js` ou `train.js` mudaram depois dele, não os
+sobrescreva: copie só `src/ui/` e refaça as alterações dos três comparando os arquivos.
 
-## playServe(container, options)
-`container` precisa ter altura definida (mínimo ~420px).
+## O que mudou
+- `src/train.js`: todos os treinos usam `playMomentFx` (os minigames antigos saíram).
+- `src/play.js`: lances e pontos simulados usam `playMomentFx` e `createCourtView`.
+- `src/main.js`: cabeçalho novo, lista de habilidades e letreiro do próximo jogo.
+- `src/ui/art.js`, `src/ui/icons.js`: ilustrações e ícones novos, mesmas funções.
+- `src/ui/courtDraw.js` deixou de ser usado e pode ser apagado.
 
-Opções: `kit`, `oppKit` (`{shirt, trim}`), `number`, `speed`, `lives` (0 a 3, ou `null` para esconder),
-`target` (`{x, z, r}` em metros; x de -4.5 a 4.5, rede em z=9, fundo adversário em z=18),
-`labels` (ver `LABELS` em `serve.js`), `judge(shot) -> {title, sub, win}`.
-
-Retorna `{fault, quality, power, land, outcome, won, onTarget}` ou `null` se o container sair da tela.
-
-## Pendências conhecidas
-- Os textos padrão estão só em português: passe `labels` usando `t()` para os outros idiomas.
-- Ainda no visual antigo: recepção, levantamento, ataque, bloqueio, físico, posicionamento,
-  animação dos pontos simulados, ilustração da tela inicial e ícones dos cartões.
-- Para os próximos minigames, reutilize `createArena`, `drawPlayer`, `drawBall3D` e `showBanner`.
+## API
+- `playMomentFx(container, kind, {level, lives, kit, oppKit, speed, score, judge})`
+  kind: serve, receive, set, attack, block, physical, positioning.
+  Retorna `{fault, quality, won, outcome, land}` ou `null` se a tela for fechada.
+- `createCourtView(canvas, {kit, oppKit})` → `draw()`, `rally(homePoint, speed)`.
+- Textos dos lances novos (pt/en): `src/ui/nva-fx/labels.js`.

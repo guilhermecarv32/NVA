@@ -58,6 +58,22 @@ export function drawBanner(ctx, w, h, ms, { title, sub = "", win = true }) {
     }
     ctx.restore();
   }
+  // malha balançando atrás da bola no ponto
+  if (win && burst > 0) {
+    const wave = (x, y) => Math.sin(x * 0.09 + y * 0.07 - ms / 70) * 5 * Math.max(0, 1 - ms / 1500);
+    ctx.strokeStyle = `rgba(255,255,255,${0.55 * burst})`;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let y = -r; y <= r; y += 11) {
+      for (let x = -r * 1.5; x <= -r * 0.2; x += 11) {
+        ctx.moveTo(bx + x + wave(x, y), y);
+        ctx.lineTo(bx + x + 11 + wave(x + 11, y), y + 6);
+        ctx.moveTo(bx + x + wave(x, y), y + 6);
+        ctx.lineTo(bx + x + 11 + wave(x + 11, y), y);
+      }
+    }
+    ctx.stroke();
+  }
   drawBall3D(ctx, bx, win ? 0 : Math.abs(Math.sin(ms / 170)) * -30 * Math.max(0, 1 - ms / 1500), r, ms / (win ? 130 : 280));
 
   const t = clamp01((ms - 120) / 320);

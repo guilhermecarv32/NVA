@@ -1,6 +1,6 @@
 // Saque completo: mirar (arrastar) -> close da bola (tocar) -> voo -> faixa.
 import { drawBall3D, drawBallShadow } from "./ball.js";
-import { POSES, drawPlayer, mixPose } from "./athlete.js";
+import { drawPlayer } from "./athlete.js";
 import { COURT, createArena, drawAdBoard, makeCrowd } from "./arena.js";
 import { drawBanner } from "./fx.js";
 
@@ -15,7 +15,8 @@ export const LABELS = {
   target: "NO ALVO!",
   offTarget: "FORA DO ALVO",
   power: "FORÇA",
-  lives: "Chances",
+  lives: "Vidas",
+  kind: "Saque",
 };
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -27,7 +28,7 @@ const CONTACT = 3.1;
 export function computeServe(aim, touch) {
   if (touch.missed) return { fault: "miss", quality: 0, land: { x: 0, z: 3 }, curve: 0, arc: 1, power: aim.power };
   const power = clamp(aim.power * (0.82 + touch.quality * 0.12 + touch.timing * 0.1), 0, 1);
-  const angle = clamp(Math.atan2(aim.x, Math.max(1, -aim.y)), -0.8, 0.8) * 0.75;
+  const angle = aimAngle(aim);
   const dist = 7 + power * 13;
   const curve = -touch.x * 1.8;
   const land = { x: Math.sin(angle) * dist + curve, z: START_Z + Math.cos(angle) * dist };
@@ -43,6 +44,10 @@ export function computeServe(aim, touch) {
   const corner = clamp(Math.abs(land.x) / COURT.half, 0, 1);
   const quality = fault ? 0.08 : clamp(0.2 + depth * 0.25 + corner * 0.2 + power * 0.15 + touch.quality * 0.2, 0, 1);
   return { fault, quality, land, curve, arc, power };
+}
+
+function aimAngle(aim) {
+  return clamp(Math.atan2(aim.x, Math.max(1, -aim.y)), -0.9, 0.9);
 }
 
 function serveHeight(s, arc) {
@@ -75,10 +80,11 @@ export function playServe(container, options = {}) {
   const ctx = canvas.getContext("2d");
   ctx.scale(dpr, dpr);
 
-  const arena = createArena(w, h, { tint: kit.shirt });
+  const closeCrowd = makeCrowd(w, h * 0.27, kit.shirt, 0, Math.max(7, w / 48), options.night ?? options.lives === null);
+  const arena = createArena(w, h, { tint: kit.shirt, full: options.night ?? options.lives === null });
   const { cam } = arena;
-  const horizonY = h * 0.5;
-  const closeCrowd = makeCrowd(w, h * 0.34, kit.shirt, 0, Math.max(14, w / 24));
+  // partida (sem vidas) = noite com torcida; treino = dia com cadeiras vazias
+  const night = options.night ?? options.lives === null;
 
   const opponents = [[-2.8, 15], [0, 16], [2.8, 15], [-2.2, 11], [0, 10.4], [2.2, 11]].map(([x, z], i) => ({ x, z, num: [1, 3, 4, 6, 8, 10][i] }));
   const mates = [[-2.6, 4], [2.6, 4], [-2.4, 7.4], [0, 7.8], [2.4, 7.4]].map(([x, z], i) => ({ x, z, num: [2, 5, 9, 11, 12][i] }));
@@ -117,49 +123,84 @@ export function playServe(container, options = {}) {
     ctx.fillText(str, x, y);
   }
 
-  function hud(hint) {
-    pill(w / 2 - Math.min(150, w * 0.45), 10, Math.min(300, w * 0.9), 30);
-    text(hint, w / 2, 25);
+  function ballPanel() {
     if (options.lives === null) return;
-    pill(10, h - 62, 112, 52);
-    for (let i = 0; i < 3; i += 1) drawBall3D(ctx, 33 + i * 33, h - 42, 14, 0.6, i < lives ? 1 : 0.2);
-    text(labels.lives, 66, h - 19, 12, "#cbd5e4");
+    pill(12, h - 70, 108, 58);
+    for (let i = 0; i < 3; i += 1) drawBall3D(ctx, 34 + i * 32, h - 56, 15, 0.6, i < lives ? 1 : 0.18);
+    text(labels.lives, 66, h - 25, 13, "#e6ecf5");
+  }
+
+  function scoreboard() {
+    const sc = options.score;
+    if (!sc) return false;
+    const bw = Math.min(280, w * 0.74);
+    const x = (w - bw) / 2;
+    const side = (bw - 30) / 2;
+    [["#d01f1f", sc.home, sc.homePoints, x], ["#1b2fd0", sc.away, sc.awayPoints, x + side + 30]].forEach(([color, name, points, px], i) => {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.roundRect(px, 6, side, 22, 4);
+      ctx.fill();
+      ctx.fillStyle = "rgba(255,255,255,0.2)";
+      ctx.fillRect(px + 2, 7, side - 4, 7);
+      text(String(name).slice(0, 10).toUpperCase(), i ? px + side - 8 : px + 8, 18, 12, "#fff", i ? "right" : "left");
+      text(String(points), i ? px + 12 : px + side - 12, 18, 14);
+    });
+    ctx.fillStyle = "#dfe3ea";
+    ctx.fillRect(x + side + 2, 5, 26, 24);
+    text(String(sc.set ?? ""), x + side + 15, 18, 13, "#151a24");
+    return true;
+  }
+
+  function hint(str) {
+    ctx.font = "italic 700 13px Outfit, sans-serif";
+    const pw = Math.min(w - 16, ctx.measureText(str).width + 28);
+    const y = h * 0.152;
+    pill((w - pw) / 2, y, pw, 24);
+    text(str, w / 2, y + 13);
+  }
+
+  function hud(str) {
+    scoreboard();
+    hint(str);
+    ballPanel();
   }
 
   function people(t) {
     const all = [];
+    const hop = (i, size) => Math.abs(Math.sin(now / 150 + i)) * size;
     opponents.forEach((p, i) => {
-      let pose = mixPose(POSES.ready, POSES.stand, (Math.sin(now / 320 + i) + 1) * 0.12);
       let { x, z } = p;
-      if (receiver === p && t > 0.25) {
-        const k = clamp((t - 0.25) / 0.6, 0, 1);
+      let pose = "ready";
+      let lean = 1;
+      if (receiver === p && t > 0.3) {
+        const k = clamp((t - 0.3) / 0.62, 0, 1);
         x = lerp(p.x, shot.land.x, k);
         z = lerp(p.z, shot.land.z, k);
-        pose = mixPose(POSES.ready, POSES.pass, k);
+        lean = shot.land.x >= p.x ? 1 : -1;
+        if (k > 0.45) pose = "dive";
       }
-      if (verdict && !verdict.win) pose = POSES.cheer;
-      all.push({ x, z, num: p.num, kit: oppKit, pose, jump: verdict && !verdict.win ? Math.abs(Math.sin(now / 160 + i)) * 0.25 : 0 });
+      const happy = verdict && !verdict.win && pose !== "dive";
+      all.push({ x, z, kit: oppKit, pose: happy ? "cheer" : pose, lean, jump: happy ? hop(i, 7) : 0, bob: Math.sin(now / 260 + i) * 0.7 });
     });
     mates.forEach((p, i) => {
-      const cheer = verdict?.win;
-      all.push({ x: p.x, z: p.z, num: p.num, kit, back: true, pose: cheer ? POSES.cheer : POSES.ready, jump: cheer ? Math.abs(Math.sin(now / 150 + i)) * 0.3 : 0 });
+      const happy = verdict?.win;
+      all.push({ x: p.x, z: p.z, kit, back: true, pose: happy ? "cheer" : "ready", jump: happy ? hop(i, 8) : 0, bob: Math.sin(now / 260 + i * 2) * 0.7 });
     });
-    let pose = POSES.stand;
+    let pose = "ready";
     let jump = 0;
-    if (phase === "aim") pose = mixPose(POSES.stand, POSES.ready, drag ? aim.power : 0);
     if (phase === "flight") {
-      const k = clamp(t * 3, 0, 1);
-      pose = mixPose(POSES.spike, POSES.follow, k);
-      jump = 0.7 * (1 - k);
+      pose = "serve";
+      jump = 14 * (1 - clamp(t * 3, 0, 1));
     }
-    if (verdict?.win) { pose = POSES.cheer; jump = Math.abs(Math.sin(now / 150)) * 0.35; }
-    all.push({ x: 0, z: START_Z - 0.3, num: options.number ?? 7, kit, back: true, pose, jump, me: true });
+    if (verdict?.win) { pose = "cheer"; jump = hop(0, 10); }
+    all.push({ x: -0.45, z: START_Z - 0.35, kit, back: true, pose, jump, me: true });
     return all.sort((a, b) => b.z - a.z);
   }
 
   function drawPerson(p) {
     const foot = cam.project(p.x, p.z);
-    drawPlayer(ctx, foot.x, foot.y, cam.scale(p.z) * 1.15, { kit: p.kit, number: p.num, pose: p.pose, back: p.back, jump: p.jump, me: p.me });
+    drawPlayer(ctx, foot.x, foot.y, cam.s * 1.35, p);
   }
 
   function drawTarget({ x, z, r }) {
@@ -192,9 +233,9 @@ export function playServe(container, options = {}) {
   }
 
   function drawFlyingBall(b) {
-    const r = Math.max(6, cam.scale(b.z) * 0.24);
+    const r = cam.s * 0.22 * (1 + b.y * 0.2);
     const floor = cam.project(b.x, b.z);
-    drawBallShadow(ctx, floor.x, floor.y, r * 1.2);
+    drawBallShadow(ctx, floor.x, floor.y, cam.s * 0.3);
     trail.forEach((p, i) => {
       ctx.fillStyle = `rgba(255,236,170,${(i / trail.length) * 0.4})`;
       ctx.beginPath();
@@ -205,130 +246,139 @@ export function playServe(container, options = {}) {
     drawBall3D(ctx, p.x, p.y, r, now / 90);
   }
 
-  function arrow(from, dx, dy, power) {
-    const len = 30 + power * h * 0.2;
+  // seta segmentada: aponta exatamente para onde a bola vai
+  function arrow(from, angle, power) {
+    const len = cam.s * (1.6 + power * 4);
     ctx.save();
     ctx.translate(from.x, from.y);
-    ctx.rotate(Math.atan2(dy, dx));
-    const g = ctx.createLinearGradient(0, 0, len, 0);
-    g.addColorStop(0, "rgba(255,210,70,0.25)");
-    g.addColorStop(1, power > 0.82 ? "#e8231c" : power > 0.5 ? "#ff6a1f" : "#ffc229");
-    ctx.fillStyle = g;
-    ctx.strokeStyle = "rgba(20,8,0,0.6)";
-    ctx.lineWidth = 2;
+    ctx.rotate(angle - Math.PI / 2);
+    ctx.fillStyle = power > 0.82 ? "#e01b12" : power > 0.5 ? "#d9400f" : "#e8870c";
+    ctx.strokeStyle = "rgba(30,0,0,0.75)";
+    ctx.lineWidth = 1.5;
+    for (let x = 14, i = 0; x < len - 8; x += 11, i += 1) {
+      const half = 3.5 + (x / len) * 3;
+      ctx.fillRect(x, -half, 8, half * 2);
+      ctx.strokeRect(x, -half, 8, half * 2);
+    }
     ctx.beginPath();
-    ctx.moveTo(14, -5);
-    ctx.lineTo(len, -10);
-    ctx.lineTo(len, -22);
-    ctx.lineTo(len + 28, 0);
-    ctx.lineTo(len, 22);
-    ctx.lineTo(len, 10);
-    ctx.lineTo(14, 5);
+    ctx.moveTo(len - 4, -14);
+    ctx.lineTo(len + 17, 0);
+    ctx.lineTo(len - 4, 14);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = "rgba(255,255,255,0.45)";
-    for (let x = 24 + ((now / 30) % 18); x < len - 6; x += 18) {
-      ctx.beginPath();
-      ctx.moveTo(x, -6);
-      ctx.lineTo(x + 8, 0);
-      ctx.lineTo(x, 6);
-      ctx.lineTo(x + 3, 0);
-      ctx.fill();
-    }
+    // guia tracejada para enxergar a direção até o outro lado
+    ctx.setLineDash([3, 9]);
+    ctx.strokeStyle = "rgba(255,255,255,0.55)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(len + 22, 0);
+    ctx.lineTo(len + cam.s * 4, 0);
+    ctx.stroke();
     ctx.restore();
   }
 
-  const handSpot = () => cam.project(0.45, START_Z, 1.25);
+  const handSpot = () => cam.project(0, START_Z);
 
   function drawAim() {
     courtScene();
     const from = handSpot();
-    const pulse = 18 + Math.sin(now / 170) * 4;
-    ctx.fillStyle = "rgba(90,230,120,0.28)";
+    ctx.fillStyle = "rgba(80,255,110,0.3)";
     ctx.beginPath();
-    ctx.arc(from.x, from.y, pulse + 8, 0, Math.PI * 2);
+    ctx.arc(from.x, from.y, 15 + Math.sin(now / 170) * 3, 0, Math.PI * 2);
     ctx.fill();
-    if (drag && aim.power > 0.04) arrow(from, aim.x, aim.y, aim.power);
-    drawBall3D(ctx, from.x, from.y, 13, 0.6);
+    // ângulo na tela = ângulo da bola (0 = reto para cima)
+    if (drag && aim.power > 0.04 && aim.y < 0) arrow(from, aimAngle(aim), aim.power);
+    drawBall3D(ctx, from.x, from.y, cam.s * 0.26, 0.6);
     hud(labels.aim);
-    if (drag) {
-      pill(w - 58, h - 190, 46, 178);
-      const g = ctx.createLinearGradient(0, h - 42, 0, h - 182);
-      g.addColorStop(0, "#35d06a");
-      g.addColorStop(0.6, "#ffc229");
-      g.addColorStop(1, "#e8231c");
-      ctx.fillStyle = g;
-      ctx.fillRect(w - 46, h - 36 - 144 * aim.power, 22, 144 * aim.power);
-      text(labels.power, w - 35, h - 23, 10);
-    }
   }
 
   const closeDuration = () => 2600 / speed;
 
   function closeBall(u) {
-    const r = Math.min(64, w * 0.15);
+    const r = Math.min(52, w * 0.125);
     return {
-      x: w * (0.36 + u * 0.24),
-      y: h * 0.78 - Math.sin(u * Math.PI * 0.86) * h * (0.42 + aim.power * 0.08),
-      r: r * (0.8 + u * 0.3),
+      x: w * (0.1 + u * 0.8),
+      y: h * 0.77 - Math.sin(u * Math.PI) * h * (0.4 + aim.power * 0.1),
+      r,
     };
   }
 
+  function cloud(x, y, size, color) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.ellipse(x, y, size, size * 0.2, 0, 0, Math.PI * 2);
+    ctx.ellipse(x + size * 0.3, y - size * 0.12, size * 0.45, size * 0.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
   function drawClose(u) {
-    const sky = ctx.createLinearGradient(0, 0, 0, horizonY);
-    sky.addColorStop(0, "#05091a");
-    sky.addColorStop(1, "#1d3566");
+    const sky = ctx.createLinearGradient(0, 0, 0, h * 0.45);
+    sky.addColorStop(0, night ? "#10131c" : "#1583f2");
+    sky.addColorStop(1, night ? "#252b3a" : "#b9ddff");
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, w, h);
-    for (const x of [0.16, 0.84]) {
-      const glow = ctx.createRadialGradient(w * x, h * 0.13, 2, w * x, h * 0.13, w * 0.34);
-      glow.addColorStop(0, "rgba(255,250,225,0.95)");
-      glow.addColorStop(0.12, "rgba(255,240,190,0.4)");
-      glow.addColorStop(1, "rgba(255,240,190,0)");
-      ctx.fillStyle = glow;
-      ctx.fillRect(0, 0, w, h * 0.5);
+    [[0.2, 0.24, 46], [0.7, 0.2, 60], [0.45, 0.33, 38], [0.9, 0.36, 50], [0.08, 0.38, 34]].forEach(([x, y, size], i) => {
+      cloud((w * x + now * 0.004 * (i + 1)) % (w + 120) - 40, h * y, size, night ? "rgba(90,102,128,0.28)" : "rgba(255,255,255,0.6)");
+    });
+    if (night) {
+      const moon = ctx.createRadialGradient(w * 0.86, h * 0.22, 4, w * 0.86, h * 0.22, 56);
+      moon.addColorStop(0, "#fff");
+      moon.addColorStop(0.28, "#f2f6ff");
+      moon.addColorStop(0.34, "rgba(200,215,255,0.35)");
+      moon.addColorStop(1, "rgba(200,215,255,0)");
+      ctx.fillStyle = moon;
+      ctx.fillRect(w * 0.86 - 60, h * 0.22 - 60, 120, 120);
     }
-    ctx.drawImage(closeCrowd, 0, horizonY - h * 0.24, w, h * 0.34);
-    drawAdBoard(ctx, 0, horizonY + h * 0.1, w, h * 0.045, now);
-    const floor = ctx.createLinearGradient(0, h * 0.645, 0, h);
-    floor.addColorStop(0, "#8d5a2c");
-    floor.addColorStop(1, "#e0a862");
+    // cobertura e refletores
+    const roof = h * 0.45;
+    ctx.fillStyle = "#c9ced8";
+    ctx.fillRect(0, roof, w, h * 0.035);
+    ctx.fillStyle = "#6c7280";
+    for (let x = 6; x < w; x += 24) ctx.fillRect(x, roof + 2, 2, h * 0.035 - 4);
+    text("★  NATIONAL VOLLEYBALL ASTRO  ★", w / 2, roof + h * 0.018, 14, "#3b404c");
+    for (const x of [0.06, 0.12, 0.18, 0.82, 0.88, 0.94]) {
+      const glow = ctx.createRadialGradient(w * x, roof - 6, 1, w * x, roof - 6, night ? 20 : 7);
+      glow.addColorStop(0, night ? "#fff" : "#39414f");
+      glow.addColorStop(1, night ? "rgba(255,255,255,0)" : "#39414f");
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(w * x, roof - 6, night ? 20 : 5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.drawImage(closeCrowd, 0, roof + h * 0.035, w, h * 0.27);
+    drawAdBoard(ctx, 0, h * 0.755, w, h * 0.04, now);
+    const floor = ctx.createLinearGradient(0, h * 0.795, 0, h);
+    floor.addColorStop(0, "#d9883c");
+    floor.addColorStop(1, "#5a3110");
     ctx.fillStyle = floor;
-    ctx.fillRect(0, h * 0.645, w, h);
-    ctx.fillStyle = "#1f6fb4";
-    ctx.beginPath();
-    ctx.moveTo(w * 0.2, h * 0.67);
-    ctx.lineTo(w * 0.8, h * 0.67);
-    ctx.lineTo(w * 1.35, h);
-    ctx.lineTo(-w * 0.35, h);
-    ctx.fill();
-    // rede à frente, vista de quem saca
-    const top = h * 0.53;
-    ctx.fillStyle = "rgba(4,8,16,0.28)";
-    ctx.fillRect(0, top, w, h * 0.1);
-    ctx.strokeStyle = "rgba(2,5,10,0.85)";
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    for (let x = 0; x <= w; x += 13) { ctx.moveTo(x, top); ctx.lineTo(x, top + h * 0.1); }
-    for (let y = top; y <= top + h * 0.1; y += 11) { ctx.moveTo(0, y); ctx.lineTo(w, y); }
-    ctx.stroke();
-    ctx.fillStyle = "#fff";
-    ctx.fillRect(0, top - 5, w, 9);
-    ctx.fillRect(0, top + h * 0.1, w, 4);
+    ctx.fillRect(0, h * 0.795, w, h * 0.205);
+    ctx.fillStyle = "rgba(255,255,255,0.85)";
+    ctx.fillRect(0, h * 0.825, w, 3);
     const b = closeBall(u);
-    drawBallShadow(ctx, b.x, h * 0.86, b.r * (0.5 + u * 0.4), 0.35);
+    drawBallShadow(ctx, b.x, h * 0.83, b.r * 0.9, 0.45);
     drawBall3D(ctx, b.x, b.y, b.r, u * 7);
-    // cronômetro
-    const tw = Math.min(230, w * 0.62);
-    const tx = (w - tw) / 2;
-    pill(tx - 16, h - 118, tw + 32, 26);
-    const left = 1 - u;
-    ctx.fillStyle = left < 0.3 ? "#ff5a3c" : "#27c4f5";
-    ctx.beginPath();
-    ctx.roundRect(tx + 8, h - 111, Math.max(0, (tw - 8) * left), 12, 6);
-    ctx.fill();
+    stopwatch(1 - u);
     hud(labels.hit);
+  }
+
+  function stopwatch(left) {
+    const y = h - 46;
+    const x = options.lives === null ? 16 : 132;
+    pill(x + 10, y - 11, 132, 22);
+    ctx.fillStyle = left < 0.3 ? "#ff5a3c" : "#22bdf5";
+    ctx.fillRect(x + 24, y - 6, 112 * Math.max(0, left), 12);
+    ctx.fillStyle = "#eef1f6";
+    ctx.beginPath();
+    ctx.arc(x + 12, y, 14, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#222a38";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x + 12, y);
+    const a = (1 - left) * Math.PI * 2 - Math.PI / 2;
+    ctx.lineTo(x + 12 + Math.cos(a) * 9, y + Math.sin(a) * 9);
+    ctx.stroke();
   }
 
   function ballAt(s) {
@@ -386,7 +436,7 @@ export function playServe(container, options = {}) {
         const dy = (p.y - b.y) / b.r;
         const dist = Math.hypot(dx, dy);
         if (dist > 1.15) return;
-        touch = { x: clamp(dx, -1, 1), y: clamp(dy, -1, 1), quality: clamp(1 - dist, 0.18, 1), timing: clamp(1 - Math.abs(u - 0.58) / 0.42, 0.2, 1), at: p, u };
+        touch = { x: clamp(dx, -1, 1), y: clamp(dy, -1, 1), quality: clamp(1 - dist, 0.18, 1), timing: clamp(1 - Math.abs(u - 0.5) / 0.46, 0.2, 1), at: p, u };
         go("impact");
       } else if (phase === "banner" && now - since > 700) {
         since = -1e9;
@@ -454,7 +504,18 @@ export function playServe(container, options = {}) {
         if (s >= 1) finish();
       } else {
         courtScene(1, shot.fault === "miss" ? null : ballAt(1));
+        scoreboard();
         drawBanner(ctx, w, h, age, verdict);
+        if (age > 350 && shot.fault !== "miss") {
+          const meters = Math.hypot(shot.land.x, shot.land.z - START_Z).toFixed(1);
+          const y = h - (options.lives === null ? 52 : 112);
+          pill(12, y, 150, 28);
+          drawBall3D(ctx, 28, y + 14, 12, 0.6);
+          text(labels.kind, 92, y + 15);
+          pill(170, y, 72, 28);
+          text(`${meters} m`, 206, y + 15);
+        }
+        ballPanel();
         if (age > 1900 / speed) return resolve({ ...shot, outcome: outcomeOf(), won: verdict.win });
       }
       requestAnimationFrame(frame);

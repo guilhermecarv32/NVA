@@ -483,17 +483,26 @@ function renderPicked() {
 }
 
 function header(save) {
-  return `<div class="top">
-    <div class="who">
-      <div class="crest">${(save.player.name || "N").slice(0, 1)}</div>
-      <div>
-        <div class="brand">${save.player.name} <span>#${save.player.number || 7}</span></div>
-        <div class="muted">${t(save.player.phase)} · ${t("age")} ${save.player.age} · ${t("overall")} ${save.player.overall}</div>
-      </div>
+  const tab = state.page ? "star" : state.tab === "home" ? "home" : state.tab;
+  return `<div class="fx-head">
+    <div class="fx-bar">
+      <div class="fx-badge">${icon(tab)}</div>
+      <div class="fx-money"><i></i>${save.player.money}</div>
+      ${langPicker()}<button class="btn" id="slots">${t("slots")}</button>
     </div>
-    <div class="row">${langPicker()}<button class="btn ghost" id="slots">${t("slots")}</button></div>
-  </div>
-  <div class="energy-strip hub"><i style="width:${save.player.energy}%"></i><span>${t("energy")} ${save.player.energy}</span><b>${save.player.money}</b></div>`;
+    <div class="fx-name"><span>${save.player.name} #${save.player.number || 7}</span><span>${t(save.player.phase)} · ${save.player.age}</span></div>
+    <div class="fx-stats">
+      <div class="fx-stat star"><b>★</b><div class="energy-strip"><i style="width:${save.player.overall}%"></i><span>&nbsp;&nbsp;${t("overall")} ${save.player.overall}</span></div></div>
+      <div class="fx-stat heart"><b>♥</b><div class="energy-strip"><i style="width:${save.player.energy}%"></i><span>&nbsp;&nbsp;${t("energy")} ${save.player.energy}</span></div></div>
+    </div>
+  </div>`;
+}
+
+function ticker(save) {
+  const opp = opponentOf(save, nextFixture(save));
+  if (!opp) return "";
+  const name = opp.city ? `${opp.city} ${opp.name}` : opp.name;
+  return `<div class="fx-ticker"><span>${t("nextMatch")}: ${currentTeamName(save)} ${t("vs")} ${name}</span></div>`;
 }
 
 function renderCareer() {
@@ -522,7 +531,7 @@ function renderCareer() {
   if (state.tab === "shop") body = shopTab(save);
 
   const eventHtml = save.event ? eventModal(save) : "";
-  app.innerHTML = `<div class="shell">${header(save)}${body}${nav()}</div>${eventHtml}`;
+  app.innerHTML = `<div class="shell">${header(save)}${body}${ticker(save)}${nav()}</div>${eventHtml}`;
   bindCareer();
 }
 
@@ -585,7 +594,9 @@ function tableTab(save) {
 }
 
 function trainTab(save) {
-  return `<div class="tile-grid train-grid">${ATTRS.map((a) => `<button class="tile" data-train="${a}">${attrArt(a)}<span>${t(a)}</span><strong>${save.player.attrs[a]}</strong></button>`).join("")}</div>`;
+  return `<div class="fx-skills">${ATTRS.map((a) => `<button class="tile fx-skill" data-train="${a}">${attrArt(a)}
+    <div><span>${t(a)}<strong>${save.player.attrs[a]}</strong></span><div class="meter"><i style="width:${save.player.attrs[a]}%"></i></div></div><em>➜</em>
+  </button>`).join("")}</div>`;
 }
 
 function lifeKeys() {

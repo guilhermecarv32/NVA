@@ -1,25 +1,24 @@
+// Ícones cheios e grossos. Mesmas funções de antes: icon(nome, tamanho) e googleLogo().
 const paths = {
-  play: "M8 5v14l11-7z",
-  sim: "M5 5h4v14H5zm10 0h4v14h-4z",
-  back: "M15 18l-6-6 6-6",
-  eye: "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zm10 3a3 3 0 1 0 0-6 3 3 0 0 0 0 6z",
-  eyeOff: "M3 3l18 18M10.6 10.6A3 3 0 0 0 12 15a3 3 0 0 0 2.4-4.4M9.9 5.1A11 11 0 0 1 12 5c6 0 10 7 10 7a18 18 0 0 1-4.2 4.8M6.1 6.1A18 18 0 0 0 2 12s4 7 10 7c1.4 0 2.7-.3 3.9-.8",
-  home: "M4 11l8-7 8 7v9h-6v-6H10v6H4z",
-  table: "M4 5h16v14H4zm0 5h16M9 5v14",
-  train: "M7 7h10v3H7zm-2 5h14v2H5zm3 4h8v3H8z",
-  life: "M12 20.4S4.8 16 4.8 10.4A3.8 3.8 0 0 1 12 8.2a3.8 3.8 0 0 1 7.2 2.2C19.2 16 12 20.4 12 20.4z",
-  shop: "M5 8h14l-1.2 11H6.2L5 8zm3.2 0V6.4A3.8 3.8 0 0 1 12 2.6a3.8 3.8 0 0 1 3.8 3.8V8",
-  logout: "M10 6H6v12h4M14 12H8m6 0l-3-3m3 3l-3 3",
-  plus: "M12 5v14M5 12h14",
-  check: "M5 12l5 5 9-9",
-  star: "M12 3l2.6 6.4L21 10l-5 4.2L17.2 21 12 17.6 6.8 21 8 14.2 3 10l6.4-.6z",
+  play: "M7 4l14 8-14 8z",
+  sim: "M4 5l8 7-8 7zM12 5l8 7-8 7z",
+  back: "M15.5 3.5L7 12l8.5 8.5 2.8-2.8L12.600 12l5.700-5.700z",
+  eye: "M12 5c6 0 10 7 10 7s-4 7-10 7S2 12 2 12s4-7 10-7zm0 3.500a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7z",
+  eyeOff: "M4.500 3L21 19.500 19.500 21l-3-3c-1.400.600-2.900 1-4.500 1-6 0-10-7-10-7s1.600-2.800 4.400-4.800L3 4.500zM12 5c6 0 10 7 10 7s-.900 1.600-2.600 3.200L9 5.500C10 5.200 11 5 12 5z",
+  home: "M12 2.500L1.500 11.500h3V21h5.500v-6h4v6h5.500v-9.500h3z",
+  table: "M3 4h18v4.500H3zM3 10h8v4.500H3zM13 10h8v4.500h-8zM3 16h8v4.500H3zM13 16h8v4.500h-8z",
+  train: "M10.500 3h3l4 13h-11zM4 18h16v3.500H4z",
+  life: "M12 21C4 16 2 12 2.500 8.500 3 4 9 2.500 12 7c3-4.500 9-3 9.500 1.500C22 12 20 16 12 21z",
+  shop: "M8 8V6.500a4 4 0 0 1 8 0V8h4l-1.200 13H5.200L4 8zm2 0h4V6.500a2 2 0 0 0-4 0z",
+  logout: "M4 3h9v4h-3V6H7v12h3v-1h3v4H4zM15 6.500l6 5.500-6 5.500V14H9.500v-4H15z",
+  plus: "M9.500 3h5v6.500H21v5h-6.500V21h-5v-6.500H3v-5h6.500z",
+  check: "M3 12.500l3.500-3.500 3.500 3.500L17.500 5 21 8.500 10 19.500z",
+  star: "M12 2l3 6.800 7 .700-5.300 4.800 1.600 7.200L12 17.800l-6.300 3.700 1.600-7.200L2 9.500l7-.700z",
 };
 
 export function icon(name, size = 18) {
   const d = paths[name] || paths.check;
-  const fill = name === "play" || name === "star" || name === "life" || name === "home" ? "currentColor" : "none";
-  const stroke = fill === "none" ? "currentColor" : "none";
-  return `<svg class="ico" width="${size}" height="${size}" viewBox="0 0 24 24" fill="${fill}" stroke="${stroke}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
+  return `<svg class="ico" width="${size}" height="${size}" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="${d}"/></svg>`;
 }
 
 export function googleLogo() {
