@@ -15,6 +15,7 @@ import {
   lerpPeople,
   sendAttacker,
 } from "./ui/courtDraw.js";
+import { playServe } from "./ui/nva-fx/index.js";
 
 const COURT = { left: 0.18, right: 0.82, far: 0.26, near: 0.87, net: 0.56 };
 
@@ -316,8 +317,42 @@ async function showResult(root, save, kits, kind, contact, shot, won) {
   return people;
 }
 
-export async function playMoment(root, save, kits) {
+async function serveMoment(root, save, kits, decide) {
+  root.innerHTML = `<div style="position:relative;height:100dvh"></div>`;
+  let won = false;
+  const r = await playServe(root.firstElementChild, {
+    kit: kits.mineKit,
+    oppKit: kits.oppKit,
+    number: save.player.number || 7,
+    speed: speedOf(save),
+    lives: null,
+    labels: {
+      aim: t("serveAim"),
+      hit: t("serveHit"),
+      ace: t("serveAce"),
+      in: t("serveIn"),
+      out: t("serveOut"),
+      net: t("serveNet"),
+      miss: t("serveMiss"),
+      target: t("serveTarget"),
+      offTarget: t("serveOffTarget"),
+      power: t("servePower"),
+      lives: t("lives"),
+    },
+    judge: (shot) => {
+      won = !shot.fault && decide(shot.quality);
+      const title = won ? t("pointWon") : t("pointLost");
+      const sub = shot.fault === "net" ? t("faultNet") : shot.fault === "out" ? t("faultOut") : shot.fault ? t("missBall") : t("serve");
+      return { title, sub, win: won };
+    },
+  });
+  const fault = !r ? "out" : r.fault === "miss" ? "out" : r.fault;
+  return { kind: "serve", shot: { fault }, quality: fault ? 0 : r.quality, missed: Boolean(fault), fxWon: won };
+}
+
+export async function playMoment(root, save, kits, decide) {
   const kind = pickMomentKind(save);
+  if (kind === "serve") return serveMoment(root, save, kits, decide);
   const stage = mountStage(root, kindLabel(kind));
   const contact = contactSpot(kind, stage.w, stage.h);
   await incomingBall(stage.canvas, save, kits, kind, contact);
@@ -515,7 +550,8 @@ export async function playInteractiveMatch(root, save, opp, home, onBenchSim, on
         await wait(900, save);
         if (leftMatch) return null;
         const stage = openMoment();
-        const moment = await playMoment(stage, save, kits);
+        const decide = (quality) => Math.random() < clamp(0.18 + quality * 0.64 + diff, 0.12, 0.9);
+        const moment = await playMoment(stage, save, kits, decide);
         if (leftMatch) return null;
         momentsLeft -= 1;
         ratingSum += moment.quality * 100;
@@ -526,13 +562,13 @@ export async function playInteractiveMatch(root, save, opp, home, onBenchSim, on
           feed.push({ text: call, mine: false, n: pointNo });
           b += 1;
         } else {
-          won = Math.random() < clamp(0.18 + moment.quality * 0.64 + diff, 0.12, 0.9);
+          won = moment.fxWon ?? decide(moment.quality);
           if (won) a += 1;
           else b += 1;
           call = won ? t("lineWin").replace("{name}", save.player.name) : t("lineLose");
           feed.push({ text: call, mine: won, n: pointNo });
         }
-        await showResult(stage, save, kits, moment.kind, moment.contact, moment.shot, won && !moment.missed);
+        if (moment.fxWon === undefined) await showResult(stage, save, kits, moment.kind, moment.contact, moment.shot, won && !moment.missed);
         if (save.player.effort === "easy" && Math.random() < 0.12 && !left) {
           onCourt = false;
           left = true;

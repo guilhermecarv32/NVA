@@ -1,0 +1,114 @@
+diff --git a/src/main.js b/src/main.js
+index 6c824a8..9a3765a 100644
+--- a/src/main.js
++++ b/src/main.js
+@@ -1,3 +1,4 @@
++import "./ui/nva-fx/theme.css";
+ import { ATTRS, COUNTRIES, ITEMS, POSITIONS } from "./data/world.js";
+ import { countryName, getLang, setLang, t } from "./i18n.js";
+ import {
+diff --git a/src/play.js b/src/play.js
+index 2b8b536..053b03f 100644
+--- a/src/play.js
++++ b/src/play.js
+@@ -15,6 +15,7 @@ import {
+   lerpPeople,
+   sendAttacker,
+ } from "./ui/courtDraw.js";
++import { playServe } from "./ui/nva-fx/index.js";
+ 
+ const COURT = { left: 0.18, right: 0.82, far: 0.26, near: 0.87, net: 0.56 };
+ 
+@@ -316,8 +317,29 @@ async function showResult(root, save, kits, kind, contact, shot, won) {
+   return people;
+ }
+ 
+-export async function playMoment(root, save, kits) {
++async function serveMoment(root, save, kits, decide) {
++  root.innerHTML = `<div style="position:relative;height:100dvh"></div>`;
++  let won = false;
++  const r = await playServe(root.firstElementChild, {
++    kit: kits.mineKit,
++    oppKit: kits.oppKit,
++    number: save.player.number || 7,
++    speed: speedOf(save),
++    lives: null,
++    judge: (shot) => {
++      won = !shot.fault && decide(shot.quality);
++      const title = won ? t("pointWon") : t("pointLost");
++      const sub = shot.fault === "net" ? t("faultNet") : shot.fault === "out" ? t("faultOut") : shot.fault ? t("missBall") : t("serve");
++      return { title, sub, win: won };
++    },
++  });
++  const fault = !r ? "out" : r.fault === "miss" ? "out" : r.fault;
++  return { kind: "serve", shot: { fault }, quality: fault ? 0 : r.quality, missed: Boolean(fault), fxWon: won };
++}
++
++export async function playMoment(root, save, kits, decide) {
+   const kind = pickMomentKind(save);
++  if (kind === "serve") return serveMoment(root, save, kits, decide);
+   const stage = mountStage(root, kindLabel(kind));
+   const contact = contactSpot(kind, stage.w, stage.h);
+   await incomingBall(stage.canvas, save, kits, kind, contact);
+@@ -515,7 +537,8 @@ export async function playInteractiveMatch(root, save, opp, home, onBenchSim, on
+         await wait(900, save);
+         if (leftMatch) return null;
+         const stage = openMoment();
+-        const moment = await playMoment(stage, save, kits);
++        const decide = (quality) => Math.random() < clamp(0.18 + quality * 0.64 + diff, 0.12, 0.9);
++        const moment = await playMoment(stage, save, kits, decide);
+         if (leftMatch) return null;
+         momentsLeft -= 1;
+         ratingSum += moment.quality * 100;
+@@ -526,13 +549,13 @@ export async function playInteractiveMatch(root, save, opp, home, onBenchSim, on
+           feed.push({ text: call, mine: false, n: pointNo });
+           b += 1;
+         } else {
+-          won = Math.random() < clamp(0.18 + moment.quality * 0.64 + diff, 0.12, 0.9);
++          won = moment.fxWon ?? decide(moment.quality);
+           if (won) a += 1;
+           else b += 1;
+           call = won ? t("lineWin").replace("{name}", save.player.name) : t("lineLose");
+           feed.push({ text: call, mine: won, n: pointNo });
+         }
+-        await showResult(stage, save, kits, moment.kind, moment.contact, moment.shot, won && !moment.missed);
++        if (moment.fxWon === undefined) await showResult(stage, save, kits, moment.kind, moment.contact, moment.shot, won && !moment.missed);
+         if (save.player.effort === "easy" && Math.random() < 0.12 && !left) {
+           onCourt = false;
+           left = true;
+diff --git a/src/train.js b/src/train.js
+index bfab381..b51bba3 100644
+--- a/src/train.js
++++ b/src/train.js
+@@ -1,6 +1,7 @@
+ import { t } from "./i18n.js";
+ import { clamp } from "./engine/util.js";
+ import { drawBall, drawTopScene } from "./ui/courtDraw.js";
++import { playServe } from "./ui/nva-fx/index.js";
+ 
+ function pointer(canvas, ev) {
+   const r = canvas.getBoundingClientRect();
+@@ -261,10 +262,23 @@ const RUNNERS = {
+   positioning: runPositioning,
+ };
+ 
++async function serveDrill(root, level, chance) {
++  const d = scale(level);
++  root.innerHTML = `<div style="position:relative;height:calc(100dvh - 110px);min-height:480px;border-radius:16px;overflow:hidden"></div>`;
++  const target = { x: (Math.random() - 0.5) * 5, z: 13 + d * 2.5 + Math.random(), r: 2.4 - d * 1.5 };
++  return playServe(root.firstElementChild, { lives: 4 - chance, target, labels: { lives: t("lives") } });
++}
++
+ export async function playTraining(root, attr, level) {
+   let hits = 0;
+   for (let chance = 1; chance <= 3; chance += 1) {
+     if (!root.isConnected) return { hits };
++    if (attr === "serve") {
++      const shot = await serveDrill(root, level, chance);
++      if (!shot) return { hits };
++      if (shot.won) hits += 1;
++      continue;
++    }
+     const view = setup(root, `${t(attr)} · ${t("level")} ${level}/30 · ${t("chance")} ${chance}/3`, 4 - chance);
+     const ok = await RUNNERS[attr](view, level);
+     if (ok) hits += 1;

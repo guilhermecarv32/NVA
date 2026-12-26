@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>nva-fx: demonstração do saque</title>
+<style>html,body{margin:0;background:#000}#stage{position:relative;width:min(430px,100vw);height:100dvh;margin:0 auto;overflow:hidden}</style>
+</head>
+<body>
+<div id="stage"></div>
+<script type="module">
+import { playServe } from "./serve.js";
+const stage = document.querySelector("#stage");
+let lives = 3;
+for (;;) {
+  const r = await playServe(stage, { lives });
+  if (!r) break;
+  if (!r.won) lives = lives > 1 ? lives - 1 : 3;
+}
+</script>
+</body>
+</html>

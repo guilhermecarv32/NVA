@@ -1,6 +1,7 @@
 import { t } from "./i18n.js";
 import { clamp } from "./engine/util.js";
 import { drawBall, drawTopScene } from "./ui/courtDraw.js";
+import { playServe } from "./ui/nva-fx/index.js";
 
 function pointer(canvas, ev) {
   const r = canvas.getBoundingClientRect();
@@ -261,10 +262,41 @@ const RUNNERS = {
   positioning: runPositioning,
 };
 
+async function serveDrill(root, level, chance) {
+  const d = scale(level);
+  const top = root.getBoundingClientRect().top;
+  const height = Math.max(420, Math.floor(window.innerHeight - top - 12));
+  root.innerHTML = `<div style="position:relative;height:${height}px;border-radius:16px;overflow:hidden"></div>`;
+  const target = { x: (Math.random() - 0.5) * 5, z: 13 + d * 2.5 + Math.random(), r: 2.4 - d * 1.5 };
+  return playServe(root.firstElementChild, {
+    lives: 4 - chance,
+    target,
+    labels: {
+      aim: t("serveAim"),
+      hit: t("serveHit"),
+      ace: t("serveAce"),
+      in: t("serveIn"),
+      out: t("serveOut"),
+      net: t("serveNet"),
+      miss: t("serveMiss"),
+      target: t("serveTarget"),
+      offTarget: t("serveOffTarget"),
+      power: t("servePower"),
+      lives: t("lives"),
+    },
+  });
+}
+
 export async function playTraining(root, attr, level) {
   let hits = 0;
   for (let chance = 1; chance <= 3; chance += 1) {
     if (!root.isConnected) return { hits };
+    if (attr === "serve") {
+      const shot = await serveDrill(root, level, chance);
+      if (!shot) return { hits };
+      if (shot.won) hits += 1;
+      continue;
+    }
     const view = setup(root, `${t(attr)} · ${t("level")} ${level}/30 · ${t("chance")} ${chance}/3`, 4 - chance);
     const ok = await RUNNERS[attr](view, level);
     if (ok) hits += 1;

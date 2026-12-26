@@ -1,3 +1,4 @@
+import "./ui/nva-fx/theme.css";
 import { ATTRS, COUNTRIES, ITEMS, POSITIONS } from "./data/world.js";
 import { countryName, getLang, setLang, t } from "./i18n.js";
 import {
