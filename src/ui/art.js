@@ -84,6 +84,27 @@ export function heroArt() {
   </svg>`;
 }
 
+export function actionArt(kind) {
+  const map = {
+    play: `<rect width="120" height="78" rx="14" fill="#14343a"/><circle cx="60" cy="36" r="16" fill="#e4b23c"/><path d="M54 28l16 8-16 8z" fill="#1a1404"/>`,
+    sim: `<rect width="120" height="78" rx="14" fill="#14343a"/><rect x="34" y="22" width="16" height="34" rx="3" fill="#7ad7c4"/><rect x="70" y="22" width="16" height="34" rx="3" fill="#7ad7c4"/>`,
+    hard: `<rect width="120" height="78" rx="14" fill="#3a2418"/><path d="M60 16l22 40H38z" fill="#ff6a4a"/>`,
+    mid: `<rect width="120" height="78" rx="14" fill="#1a3330"/><circle cx="60" cy="38" r="16" fill="#e4b23c"/>`,
+    easy: `<rect width="120" height="78" rx="14" fill="#163038"/><path d="M60 60L38 22h44z" fill="#7ad7c4"/>`,
+    attackF: `<rect width="120" height="78" rx="14" fill="#1a2830"/><circle cx="78" cy="24" r="10" fill="#f7f4ee"/><path d="M28 58l30-24 14 10" stroke="#e4b23c" stroke-width="4" fill="none"/>`,
+    defenseF: `<rect width="120" height="78" rx="14" fill="#1a2830"/><rect x="28" y="40" width="64" height="12" rx="6" fill="#7ad7c4"/><circle cx="60" cy="24" r="9" fill="#f7f4ee"/>`,
+    balanceF: `<rect width="120" height="78" rx="14" fill="#1a2830"/><circle cx="60" cy="38" r="18" fill="none" stroke="#e4b23c" stroke-width="4"/><circle cx="60" cy="38" r="5" fill="#f7f4ee"/>`,
+    family: `<rect width="120" height="78" rx="14" fill="#1a2830"/><circle cx="44" cy="30" r="8" fill="#f1c7a8"/><circle cx="70" cy="28" r="10" fill="#e0b089"/><rect x="32" y="42" width="24" height="16" rx="6" fill="#e4b23c"/><rect x="56" y="42" width="30" height="18" rx="6" fill="#2f6fed"/>`,
+    team: `<rect width="120" height="78" rx="14" fill="#1a2830"/><circle cx="40" cy="34" r="8" fill="#f1c7a8"/><circle cx="60" cy="30" r="9" fill="#e0b089"/><circle cx="80" cy="34" r="8" fill="#f6d7c3"/><rect x="30" y="46" width="20" height="14" rx="5" fill="#e4b23c"/><rect x="50" y="44" width="22" height="16" rx="5" fill="#e4b23c"/><rect x="72" y="46" width="20" height="14" rx="5" fill="#e4b23c"/>`,
+    staff: `<rect width="120" height="78" rx="14" fill="#1a2830"/><rect x="34" y="22" width="52" height="36" rx="6" fill="#7ad7c4"/><path d="M44 40h32" stroke="#102027" stroke-width="3"/>`,
+    fans: `<rect width="120" height="78" rx="14" fill="#1a2830"/><circle cx="36" cy="36" r="7" fill="#f1c7a8"/><circle cx="60" cy="30" r="8" fill="#e0b089"/><circle cx="84" cy="36" r="7" fill="#f6d7c3"/><rect x="28" y="46" width="16" height="12" rx="4" fill="#d64545"/><rect x="52" y="42" width="16" height="14" rx="4" fill="#e4b23c"/><rect x="76" y="46" width="16" height="12" rx="4" fill="#2f6fed"/>`,
+    partner: `<rect width="120" height="78" rx="14" fill="#1a2830"/><path d="M60 58s-22-12-22-26a12 12 0 0 1 22-6 12 12 0 0 1 22 6c0 14-22 26-22 26z" fill="#ff6a4a"/>`,
+    sponsors: `<rect width="120" height="78" rx="14" fill="#1a2830"/><rect x="28" y="24" width="64" height="30" rx="6" fill="#e4b23c"/><circle cx="60" cy="39" r="8" fill="#1a1404"/>`,
+    agent: `<rect width="120" height="78" rx="14" fill="#1a2830"/><circle cx="60" cy="28" r="10" fill="#f1c7a8"/><rect x="40" y="42" width="40" height="16" rx="6" fill="#2f6fed"/>`,
+  };
+  return `<svg class="tile-art" viewBox="0 0 120 78" aria-hidden="true">${map[kind] || map.play}</svg>`;
+}
+
 export function tryoutArt() {
   return `<svg class="hero-art" viewBox="0 0 320 140" aria-hidden="true">
     <rect width="320" height="140" rx="18" fill="#152228"/>

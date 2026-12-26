@@ -63,11 +63,11 @@ export function drawBall(ctx, x, y, r, alpha = 1, spin = 0) {
   ctx.restore();
 }
 
-export function drawAthlete(ctx, x, y, kit, number, seed = 0, scale = 1, highlight = false) {
+export function drawAthlete(ctx, x, y, kit, number, seed = 0, scale = 1, highlight = false, jump = 0) {
   const skin = SKINS[seed % SKINS.length];
   const hair = HAIR[seed % HAIR.length];
   ctx.save();
-  ctx.translate(x, y);
+  ctx.translate(x, y - jump * 12);
   ctx.scale(scale, scale);
 
   ctx.fillStyle = "rgba(0,0,0,0.28)";
@@ -235,18 +235,11 @@ export function drawTopScene(ctx, w, h, save, kits, ball, overlay) {
   ctx.textAlign = "center";
   ctx.fillText("NVA  ·  QUADRA", w * 0.5, h * 0.155 + 10);
 
-  const near = [
-    [0.28, 0.78, 2], [0.42, 0.82, 4], [0.58, 0.78, 5], [0.72, 0.82, 6], [0.36, 0.68, 8], [0.64, 0.68, 9],
-  ];
-  const far = [
-    [0.28, 0.34, 1], [0.42, 0.3, 3], [0.58, 0.34, 4], [0.72, 0.3, 7], [0.36, 0.42, 10], [0.64, 0.42, 11],
-  ];
-  near.forEach(([px, py, num], i) => {
-    const mine = i === 1;
-    drawAthlete(ctx, w * px, h * py, kits.mineKit, mine ? save.player.number || 7 : num, i + 1, 0.92, mine);
-  });
-  far.forEach(([px, py, num], i) => {
-    drawAthlete(ctx, w * px, h * py, kits.oppKit, num, i + 8, 0.84, false);
+  const people = arguments[7] || formation(save);
+  people.forEach((p) => {
+    const kit = p.side === "mine" ? kits.mineKit : kits.oppKit;
+    const num = p.me ? save.player?.number || 7 : p.num;
+    drawAthlete(ctx, p.x * w, p.y * h, kit, num, p.seed, p.side === "mine" ? 0.92 : 0.84, Boolean(p.me), p.jump || 0);
   });
 
   if (ball) drawBall(ctx, ball.x, ball.y, ball.r || 11, ball.alpha ?? 1, ball.spin || 0);
@@ -377,4 +370,66 @@ export function ballSpot(kind, w, h) {
   if (kind === "block" || kind === "positioning") return { x: w * 0.5, y: h * 0.6 };
   if (kind === "serve") return { x: w * 0.5, y: h * 0.84 };
   return { x: w * 0.62, y: h * 0.62 };
+}
+
+export function formation(save) {
+  const me = save?.player?.number || 7;
+  return [
+    { side: "mine", role: "back", lane: 0, x: 0.28, y: 0.8, num: 2, seed: 2 },
+    { side: "mine", role: "back", lane: 1, x: 0.5, y: 0.83, num: me, seed: 4, me: true },
+    { side: "mine", role: "back", lane: 2, x: 0.72, y: 0.8, num: 5, seed: 5 },
+    { side: "mine", role: "front", lane: 0, x: 0.34, y: 0.66, num: 8, seed: 6 },
+    { side: "mine", role: "front", lane: 1, x: 0.5, y: 0.64, num: 9, seed: 7 },
+    { side: "mine", role: "front", lane: 2, x: 0.66, y: 0.66, num: 11, seed: 8 },
+    { side: "opp", role: "back", lane: 0, x: 0.28, y: 0.32, num: 1, seed: 11 },
+    { side: "opp", role: "back", lane: 1, x: 0.5, y: 0.3, num: 3, seed: 12 },
+    { side: "opp", role: "back", lane: 2, x: 0.72, y: 0.32, num: 4, seed: 13 },
+    { side: "opp", role: "front", lane: 0, x: 0.34, y: 0.46, num: 6, seed: 14 },
+    { side: "opp", role: "front", lane: 1, x: 0.5, y: 0.44, num: 7, seed: 15 },
+    { side: "opp", role: "front", lane: 2, x: 0.66, y: 0.46, num: 10, seed: 16 },
+  ];
+}
+
+export function clonePeople(people) {
+  return people.map((p) => ({ ...p }));
+}
+
+export function defendSide(people, side, ball) {
+  const netY = side === "opp" ? 0.5 : 0.61;
+  const backY = side === "opp" ? 0.33 : 0.78;
+  return people.map((p) => {
+    if (p.side !== side) return { ...p, jump: 0 };
+    const spread = p.role === "front" ? 0.07 : 0.12;
+    const x = Math.max(0.24, Math.min(0.76, ball.x + (p.lane - 1) * spread));
+    return {
+      ...p,
+      x,
+      y: p.role === "front" ? netY : backY,
+      jump: p.role === "front" ? 1 : 0,
+    };
+  });
+}
+
+export function sendAttacker(people, land) {
+  let best = -1;
+  let bestDist = 9;
+  people.forEach((p, i) => {
+    if (p.side !== "mine" || p.role !== "front") return;
+    const d = Math.hypot(p.x - land.x, p.y - land.y);
+    if (d < bestDist) {
+      bestDist = d;
+      best = i;
+    }
+  });
+  return people.map((p, i) => (i === best ? { ...p, x: land.x, y: Math.max(0.6, land.y), jump: 1 } : { ...p }));
+}
+
+export function lerpPeople(from, to, t) {
+  const k = Math.max(0, Math.min(1, t));
+  return from.map((p, i) => ({
+    ...p,
+    x: p.x + ((to[i]?.x ?? p.x) - p.x) * k,
+    y: p.y + ((to[i]?.y ?? p.y) - p.y) * k,
+    jump: (p.jump || 0) + (((to[i]?.jump || 0) - (p.jump || 0)) * k),
+  }));
 }

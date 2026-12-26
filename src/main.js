@@ -35,7 +35,7 @@ import { api, getSession, pullSlots, saveSlots, setSession, syncSlots } from "./
 import { randInt } from "./engine/util.js";
 import { googleLogo, icon } from "./ui/icons.js";
 import { flagImg, langMeta } from "./ui/flags.js";
-import { attrArt, heroArt, itemArt, tryoutArt } from "./ui/art.js";
+import { actionArt, attrArt, heroArt, itemArt, tryoutArt } from "./ui/art.js";
 import { teamKits } from "./ui/kits.js";
 
 const app = document.getElementById("app");
@@ -542,9 +542,13 @@ function homeTab(save) {
         <div><i class="kit-orb" style="background:${teamKits(opp?.id || "opp").away.shirt}"></i><strong>${oppName}</strong></div>
       </div>
       ${injured ? `<div>${t("injury")} · ${save.player.injury} ${t("games")}</div>
-        <button class="btn" id="sim1">${icon("sim")} ${t("sim")}</button>
-        <button class="btn" id="siminj">${t("simAll")}</button>` : `<button class="btn primary wide" id="play">${icon("play")} ${t("play")}</button>
-        <button class="btn" id="sim">${icon("sim")} ${t("sim")}</button>`}
+        <div class="tile-grid">
+          <button class="tile" id="sim1">${actionArt("sim")}<span>${t("sim")}</span></button>
+          <button class="tile" id="siminj">${actionArt("sim")}<span>${t("simAll")}</span></button>
+        </div>` : `<div class="tile-grid">
+          <button class="tile primary" id="play">${actionArt("play")}<span>${t("play")}</span></button>
+          <button class="tile" id="sim">${actionArt("sim")}<span>${t("sim")}</span></button>
+        </div>`}
     </div>` : `<div class="card">${t("next")}</div>`}
     ${canDeclare(save) ? `<div class="card slot"><div><div class="muted">${t("rankTitle")}</div><strong>#${rankingSpot(save)}</strong></div><button class="btn" id="rank">${t("seeDetails")}</button></div>` : ""}
     ${save.player.phase === "nva" ? `<button class="btn ghost" id="trade">${t("tradeAsk")}</button>` : ""}
@@ -580,7 +584,7 @@ function tableTab(save) {
 }
 
 function trainTab(save) {
-  return `<div class="stack">${ATTRS.map((a) => `<button class="card slot" data-train="${a}"><div class="row">${attrArt(a)}<span>${t(a)}</span></div><strong>${save.player.attrs[a]}</strong></button>`).join("")}</div>`;
+  return `<div class="tile-grid train-grid">${ATTRS.map((a) => `<button class="tile" data-train="${a}">${attrArt(a)}<span>${t(a)}</span><strong>${save.player.attrs[a]}</strong></button>`).join("")}</div>`;
 }
 
 function lifeKeys() {
@@ -588,8 +592,8 @@ function lifeKeys() {
 }
 
 function lifeTab(save) {
-  return `<div class="stack">${lifeKeys().map((k) => `<button class="card rel-row" data-rel="${k}">
-    <span>${t(k)}</span><div class="meter" style="flex:1"><i style="width:${save.player.relationships[k] || 0}%"></i></div><span>${save.player.relationships[k] || 0}</span>
+  return `<div class="stack">${lifeKeys().map((k) => `<button class="card rel-row life-card" data-rel="${k}">
+    ${actionArt(k)}<div class="life-meta"><span>${t(k)}</span><div class="meter"><i style="width:${save.player.relationships[k] || 0}%"></i></div></div><span>${save.player.relationships[k] || 0}</span>
   </button>`).join("")}</div>`;
 }
 
@@ -598,7 +602,7 @@ function shopTab(save) {
   return `<div class="stack">
     <div class="card slot"><strong>${t("money")}</strong><span>${save.player.money}</span></div>
     ${state.shopError ? `<div class="err">${state.shopError}</div>` : ""}
-    <div class="pick-grid">${cats.map((c) => `<button class="pick ${state.shopCat === c ? "on" : ""}" data-cat="${c}">${t(c === "home" ? "shopHome" : c)}</button>`).join("")}</div>
+    <div class="tile-grid shop-cats">${cats.map((c) => `<button class="tile ${state.shopCat === c ? "on" : ""}" data-cat="${c}">${itemArt(c)}<span>${t(c === "home" ? "shopHome" : c)}</span></button>`).join("")}</div>
     ${ITEMS.filter((i) => i.type === state.shopCat).map((item) => {
       const owned = ownsItem(save, item);
       const equipped = save.player.items[item.type] === item.id;
@@ -701,10 +705,8 @@ function renderMatchPrep(sim) {
       <div><i class="kit-orb big" style="background:${oppKit.shirt};border-color:${oppKit.trim}"></i><strong>${opp.city ? `${opp.city} ${opp.name}` : opp.name}</strong></div>
     </div>
     ${kitButtons(save, opp, isHome(save, fixture))}
-    <div class="muted">${t("effort")}</div>
-    <div class="row">${["hard", "mid", "easy"].map((e) => `<button class="pick ${save.player.effort === e ? "on" : ""}" data-effort="${e}">${t(e)}</button>`).join("")}</div>
-    ${save.player.position !== "L" && save.player.position !== "MB" ? `<div class="muted">${t("focus")}</div>
-      <div class="row">${[["attack", "attackF"], ["defense", "defenseF"], ["balance", "balanceF"]].map(([id, label]) => `<button class="pick ${save.player.focus === id ? "on" : ""}" data-focus="${id}">${t(label)}</button>`).join("")}</div>` : ""}
+    <div class="tile-grid three">${["hard", "mid", "easy"].map((e) => `<button class="tile ${save.player.effort === e ? "on" : ""}" data-effort="${e}">${actionArt(e)}<span>${t(e)}</span></button>`).join("")}</div>
+    ${save.player.position !== "L" && save.player.position !== "MB" ? `<div class="tile-grid three">${[["attack", "attackF"], ["defense", "defenseF"], ["balance", "balanceF"]].map(([id, label]) => `<button class="tile ${save.player.focus === id ? "on" : ""}" data-focus="${id}">${actionArt(label)}<span>${t(label)}</span></button>`).join("")}</div>` : ""}
     <button class="card slot" id="pickshoe"><div class="row">${itemArt(shoe)}<span>${itemName(shoe)}</span></div><span>${bonusText(shoe)}</span></button>
     <button class="card slot" id="pickacc"><div class="row">${itemArt(acc)}<span>${itemName(acc)}</span></div><span>${bonusText(acc)}</span></button>
     <button class="btn primary" id="gomatch">${sim ? t("sim") : t("startMatch")}</button>

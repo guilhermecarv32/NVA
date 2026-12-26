@@ -95,7 +95,7 @@ async function runReceive(view, level) {
   const d = scale(level);
   view.hint(t("defend"));
   let y = 0.16;
-  const speed = 0.012 + d * 0.02;
+  const speed = 0.007 + d * 0.012;
   const zone = 0.1 - d * 0.045;
   let running = true;
   const loop = () => {
@@ -109,7 +109,7 @@ async function runReceive(view, level) {
     requestAnimationFrame(loop);
   };
   loop();
-  const tap = await waitTap(view.canvas, 2800 - d * 600);
+  const tap = await waitTap(view.canvas, 4200 - d * 700);
   running = false;
   return Boolean(tap) && Math.abs(y - 0.74) <= zone / 2 + 0.02;
 }
@@ -119,7 +119,7 @@ async function runSet(view, level) {
   view.hint(t("aim"));
   let x = 0.28;
   let dir = 1;
-  const speed = 0.006 + d * 0.014;
+  const speed = 0.0036 + d * 0.008;
   const r = 0.055 - d * 0.025;
   let running = true;
   const loop = () => {
@@ -145,7 +145,7 @@ async function runAttack(view, level) {
   view.hint(t("hit"));
   let x = 0.2;
   let dir = 1;
-  const speed = 0.016 + d * 0.02;
+  const speed = 0.009 + d * 0.012;
   const window = 0.08 - d * 0.04;
   let running = true;
   const loop = () => {
@@ -171,7 +171,7 @@ async function runBlock(view, level) {
   const d = scale(level);
   view.hint(t("defend"));
   let y = 0.18;
-  const speed = 0.014 + d * 0.022;
+  const speed = 0.008 + d * 0.012;
   const window = 0.07 - d * 0.03;
   let running = true;
   const loop = () => {
@@ -188,7 +188,7 @@ async function runBlock(view, level) {
     requestAnimationFrame(loop);
   };
   loop();
-  await waitTap(view.canvas, 2400 - d * 500);
+  await waitTap(view.canvas, 3800 - d * 600);
   running = false;
   return Math.abs(y - 0.5) <= window;
 }
@@ -269,7 +269,7 @@ export async function playTraining(root, attr, level) {
     const ok = await RUNNERS[attr](view, level);
     if (ok) hits += 1;
     view.hint(ok ? t("good") : t("bad"));
-    await new Promise((r) => setTimeout(r, 420));
+    await new Promise((r) => setTimeout(r, 780));
   }
   return { hits: clamp(hits, 0, 3) };
 }

@@ -203,7 +203,7 @@ async function start() {
     app.use(api);
     const vite = await createViteServer({
       root,
-      server: { middlewareMode: true },
+      server: { middlewareMode: true, watch: { ignored: ["**/nssexample/**"] } },
       appType: "spa",
     });
     app.use(vite.middlewares);
