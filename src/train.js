@@ -1,5 +1,6 @@
 import { t } from "./i18n.js";
 import { clamp } from "./engine/util.js";
+import { drawBall, drawTopScene } from "./ui/courtDraw.js";
 
 function pointer(canvas, ev) {
   const r = canvas.getBoundingClientRect();
@@ -13,6 +14,7 @@ function waitTap(canvas, timeoutMs) {
     const finish = (value) => {
       if (done) return;
       done = true;
+      clearInterval(watch);
       canvas.removeEventListener("pointerdown", on);
       resolve(value);
     };
@@ -21,12 +23,16 @@ function waitTap(canvas, timeoutMs) {
       finish(pointer(canvas, ev));
     };
     canvas.addEventListener("pointerdown", on, { passive: false });
+    const watch = setInterval(() => {
+      if (!canvas.isConnected) finish(null);
+    }, 200);
     if (timeoutMs) setTimeout(() => finish(null), timeoutMs);
   });
 }
 
-function setup(root, label) {
-  root.innerHTML = `<div class="stack"><div class="muted" id="hint">${label}</div><div class="court-wrap"><canvas class="court"></canvas></div></div>`;
+function setup(root, label, livesLeft = 3) {
+  const lives = Array.from({ length: 3 }, (_, i) => `<i class="${i < livesLeft ? "" : "off"}"></i>`).join("");
+  root.innerHTML = `<div class="stack"><div class="row" style="justify-content:space-between"><div class="muted" id="hint">${label}</div><div class="lives" aria-label="${t("lives")}">${lives}</div></div><div class="court-wrap"><canvas class="court"></canvas></div></div>`;
   const canvas = root.querySelector("canvas");
   const box = canvas.parentElement.getBoundingClientRect();
   canvas.width = Math.floor(box.width * devicePixelRatio);
@@ -39,23 +45,20 @@ function setup(root, label) {
     w: canvas.width / devicePixelRatio,
     h: canvas.height / devicePixelRatio,
     hint: (text) => {
-      root.querySelector("#hint").textContent = text;
+      const el = root.querySelector("#hint");
+      if (el) el.textContent = text;
     },
   };
 }
 
+const TRAIN_KITS = {
+  homeSide: true,
+  mineKit: { shirt: "#e4b23c", trim: "#1a1404" },
+  oppKit: { shirt: "#2f6fed", trim: "#f4f8ff" },
+};
+
 function drawBase(ctx, w, h) {
-  ctx.fillStyle = "#0f2a28";
-  ctx.fillRect(0, 0, w, h);
-  ctx.fillStyle = "#1f6b57";
-  ctx.fillRect(w * 0.12, h * 0.08, w * 0.76, h * 0.84);
-  ctx.strokeStyle = "#e7f6ef";
-  ctx.lineWidth = 3;
-  ctx.strokeRect(w * 0.12, h * 0.08, w * 0.76, h * 0.84);
-  ctx.beginPath();
-  ctx.moveTo(w * 0.12, h * 0.5);
-  ctx.lineTo(w * 0.88, h * 0.5);
-  ctx.stroke();
+  drawTopScene(ctx, w, h, { player: { number: 7 } }, TRAIN_KITS, null);
 }
 
 function scale(level) {
@@ -64,12 +67,13 @@ function scale(level) {
 
 async function runServe(view, level) {
   const d = scale(level);
-  const target = { x: 0.5 + (Math.random() - 0.5) * (0.18 + d * 0.2), y: 0.18 + d * 0.08, r: 0.07 - d * 0.035 };
+  const target = { x: 0.5 + (Math.random() - 0.5) * (0.18 + d * 0.2), y: 0.28 + d * 0.06, r: 0.07 - d * 0.035 };
   view.hint(t("aim"));
   let running = true;
   const loop = () => {
     if (!running) return;
     drawBase(view.ctx, view.w, view.h);
+    view.canvas.dataset.aim = `${target.x},${target.y}`;
     view.ctx.beginPath();
     view.ctx.strokeStyle = "#f0b429";
     view.ctx.arc(view.w * target.x, view.h * target.y, view.w * target.r, 0, Math.PI * 2);
@@ -97,11 +101,9 @@ async function runReceive(view, level) {
   const loop = () => {
     if (!running) return;
     y += speed;
+    view.canvas.dataset.aim = "0.5,0.74";
     drawBase(view.ctx, view.w, view.h);
-    view.ctx.beginPath();
-    view.ctx.fillStyle = "#f4f7f2";
-    view.ctx.arc(view.w * 0.5, view.h * y, 10, 0, Math.PI * 2);
-    view.ctx.fill();
+    drawBall(view.ctx, view.w * 0.5, view.h * y, 10, 1, y * 8);
     view.ctx.strokeStyle = "#f0b429";
     view.ctx.strokeRect(view.w * 0.38, view.h * (0.74 - zone / 2), view.w * 0.24, view.h * zone);
     requestAnimationFrame(loop);
@@ -124,6 +126,7 @@ async function runSet(view, level) {
     if (!running) return;
     x += dir * speed;
     if (x > 0.74 || x < 0.26) dir *= -1;
+    view.canvas.dataset.aim = `${x},0.28`;
     drawBase(view.ctx, view.w, view.h);
     view.ctx.beginPath();
     view.ctx.strokeStyle = "#f0b429";
@@ -149,11 +152,9 @@ async function runAttack(view, level) {
     if (!running) return;
     x += dir * speed;
     if (x > 0.8 || x < 0.2) dir *= -1;
+    view.canvas.dataset.aim = "0.5,0.62";
     drawBase(view.ctx, view.w, view.h);
-    view.ctx.beginPath();
-    view.ctx.fillStyle = "#f4f7f2";
-    view.ctx.arc(view.w * 0.5, view.h * 0.62, 22 - d * 6, 0, Math.PI * 2);
-    view.ctx.fill();
+    drawBall(view.ctx, view.w * 0.5, view.h * 0.62, 22 - d * 6, 1, x * 6);
     view.ctx.beginPath();
     view.ctx.fillStyle = "#e36a4a";
     view.ctx.arc(view.w * x, view.h * 0.62, 7, 0, Math.PI * 2);
@@ -176,15 +177,13 @@ async function runBlock(view, level) {
   const loop = () => {
     if (!running) return;
     y += speed;
+    view.canvas.dataset.aim = "0.5,0.5";
     drawBase(view.ctx, view.w, view.h);
-    view.ctx.beginPath();
-    view.ctx.fillStyle = "#f4f7f2";
-    view.ctx.arc(view.w * 0.5, view.h * y, 10, 0, Math.PI * 2);
-    view.ctx.fill();
+    drawBall(view.ctx, view.w * 0.5, view.h * y, 10, 1, y * 8);
     view.ctx.strokeStyle = "#f0b429";
     view.ctx.beginPath();
-    view.ctx.moveTo(view.w * 0.3, view.h * 0.5);
-    view.ctx.lineTo(view.w * 0.7, view.h * 0.5);
+    view.ctx.moveTo(view.w * 0.3, view.h * 0.53);
+    view.ctx.lineTo(view.w * 0.7, view.h * 0.53);
     view.ctx.stroke();
     requestAnimationFrame(loop);
   };
@@ -207,6 +206,7 @@ async function runPhysical(view, level) {
     let running = true;
     const loop = () => {
       if (!running) return;
+      view.canvas.dataset.aim = `${x},${y}`;
       drawBase(view.ctx, view.w, view.h);
       view.ctx.beginPath();
       view.ctx.fillStyle = "#f0b429";
@@ -235,6 +235,7 @@ async function runPositioning(view, level) {
     let running = true;
     const loop = () => {
       if (!running) return;
+      view.canvas.dataset.aim = `${zone.x},${zone.y}`;
       drawBase(view.ctx, view.w, view.h);
       view.ctx.beginPath();
       view.ctx.strokeStyle = "#f0b429";
@@ -263,7 +264,8 @@ const RUNNERS = {
 export async function playTraining(root, attr, level) {
   let hits = 0;
   for (let chance = 1; chance <= 3; chance += 1) {
-    const view = setup(root, `${t(attr)} · ${t("level")} ${level}/30 · ${t("chance")} ${chance}/3`);
+    if (!root.isConnected) return { hits };
+    const view = setup(root, `${t(attr)} · ${t("level")} ${level}/30 · ${t("chance")} ${chance}/3`, 4 - chance);
     const ok = await RUNNERS[attr](view, level);
     if (ok) hits += 1;
     view.hint(ok ? t("good") : t("bad"));

@@ -14,7 +14,7 @@ import {
 } from "./season.js";
 import { clamp, pick, randInt, shuffle } from "./util.js";
 
-export function createCareer({ name, gender, position, country, countryName }) {
+export function createCareer({ name, gender, position, country, countryName, number }) {
   const attrs = {};
   for (const key of ATTRS) attrs[key] = 45;
   const teams = generateHsLeague(country, countryName);
@@ -24,6 +24,10 @@ export function createCareer({ name, gender, position, country, countryName }) {
     position,
     country,
     countryName,
+    number: Math.max(1, Math.min(99, Number(number) || 7)),
+    tutorialDone: false,
+    matchSpeed: 1,
+    kits: { mine: "home", opp: "away" },
     age: 17,
     attrs,
     overall: 45,
@@ -45,7 +49,7 @@ export function createCareer({ name, gender, position, country, countryName }) {
       agent: 0,
     },
     partnerOn: false,
-    items: { home: "home1" },
+    items: { home: "home1", shoe: "shoe0", acc: "acc0" },
     shoeWear: 0,
     accWear: 0,
     contract: { salary: 0, years: 1, kind: "allowance" },
@@ -54,6 +58,15 @@ export function createCareer({ name, gender, position, country, countryName }) {
     effort: "mid",
     seasonRating: 50,
     trainLevel: { serve: 1, receive: 1, set: 1, attack: 1, block: 1, physical: 1, positioning: 1 },
+    trainStars: {
+      serve: Array(31).fill(0),
+      receive: Array(31).fill(0),
+      set: Array(31).fill(0),
+      attack: Array(31).fill(0),
+      block: Array(31).fill(0),
+      physical: Array(31).fill(0),
+      positioning: Array(31).fill(0),
+    },
   };
   refreshPlayer(player);
   const fullSchedule = roundRobin(teams.map((t) => t.id), true);
@@ -180,15 +193,19 @@ function bumpRel(save, key, delta) {
 
 function maybeEvent(save) {
   if (save.event || Math.random() > 0.18) return;
+  if (Math.random() < 0.4) {
+    save.event = { type: "choice", a: "family", b: "team", cost: 8 };
+    return;
+  }
   const pool = [
-    { id: "family", rel: "family", cost: 8, good: 8, bad: -6 },
-    { id: "team", rel: "team", cost: 8, good: 7, bad: -5 },
-    { id: "staff", rel: "staff", cost: 6, good: 6, bad: -7 },
-    { id: "fans", rel: "fans", cost: 7, good: 6, bad: -4 },
+    { type: "binary", id: "family", rel: "family", cost: 8, good: 8, bad: -6 },
+    { type: "binary", id: "team", rel: "team", cost: 8, good: 7, bad: -5 },
+    { type: "binary", id: "staff", rel: "staff", cost: 6, good: 6, bad: -7 },
+    { type: "binary", id: "fans", rel: "fans", cost: 7, good: 6, bad: -4 },
   ];
   if (save.player.phase === "college" || save.player.phase === "nva") {
-    pool.push({ id: "partner", rel: "partner", cost: 8, good: 8, bad: -6 });
-    pool.push({ id: "agent", rel: "agent", cost: 5, good: 5, bad: -4 });
+    pool.push({ type: "binary", id: "partner", rel: "partner", cost: 8, good: 8, bad: -6 });
+    pool.push({ type: "binary", id: "agent", rel: "agent", cost: 5, good: 5, bad: -4 });
   }
   save.event = pick(pool);
 }
@@ -196,10 +213,24 @@ function maybeEvent(save) {
 export function resolveEvent(save, accept) {
   if (!save.event) return;
   const ev = save.event;
+  if (ev.type === "choice") {
+    save.event = null;
+    return;
+  }
   if (accept) {
     save.player.energy = clamp(save.player.energy - ev.cost, 0, 100);
     bumpRel(save, ev.rel, ev.good);
   } else bumpRel(save, ev.rel, ev.bad);
+  save.event = null;
+}
+
+export function resolveChoice(save, rel) {
+  const ev = save.event;
+  if (!ev || ev.type !== "choice") return;
+  const other = rel === ev.a ? ev.b : ev.a;
+  save.player.energy = clamp(save.player.energy - ev.cost, 0, 100);
+  bumpRel(save, rel, 8);
+  bumpRel(save, other, -3);
   save.event = null;
 }
 
@@ -217,6 +248,8 @@ export function buyItem(save, itemId) {
     return true;
   }
   save.player.items[item.type] = item.id;
+  save.player.owned = save.player.owned || {};
+  save.player.owned[item.id] = true;
   if (item.type === "shoe") save.player.shoeWear = 0;
   if (item.type === "acc") save.player.accWear = 0;
   if (item.bonus.family) bumpRel(save, "family", item.bonus.family);
@@ -225,7 +258,24 @@ export function buyItem(save, itemId) {
   return true;
 }
 
+export function equipItem(save, itemId) {
+  const item = ITEMS.find((i) => i.id === itemId);
+  if (!item) return false;
+  if (item.price > 0 && !(save.player.owned && save.player.owned[item.id]) && save.player.items[item.type] !== item.id) {
+    return false;
+  }
+  save.player.items[item.type] = item.id;
+  return true;
+}
+
+export function ownsItem(save, item) {
+  if (!item) return false;
+  if (item.price === 0) return true;
+  return Boolean(save.player.owned?.[item.id] || save.player.items[item.type] === item.id);
+}
+
 export function runProgram(save, rel) {
+  if (rel === "partner" && save.player.phase !== "college" && save.player.phase !== "nva") return false;
   if (save.player.energy < 14) return false;
   save.player.energy -= 14;
   bumpRel(save, rel, 8);
@@ -236,28 +286,45 @@ export function ensureTrainLevels(save) {
   if (!save.player.trainLevel) {
     save.player.trainLevel = { serve: 1, receive: 1, set: 1, attack: 1, block: 1, physical: 1, positioning: 1 };
   }
+  if (!save.player.trainStars) save.player.trainStars = {};
   for (const key of ATTRS) {
     save.player.trainLevel[key] = Math.max(1, Math.min(30, save.player.trainLevel[key] || 1));
+    if (!Array.isArray(save.player.trainStars[key])) save.player.trainStars[key] = Array(31).fill(0);
   }
+  if (!save.player.number) save.player.number = 7;
+  if (!save.player.items.shoe) save.player.items.shoe = "shoe0";
+  if (!save.player.items.acc) save.player.items.acc = "acc0";
+  if (save.player.tutorialDone == null) save.player.tutorialDone = true;
 }
 
-export function trainAttr(save, attr, hits) {
+export function levelUnlocked(save, attr, level) {
+  if (level <= 1) return true;
+  return (save.player.trainStars?.[attr]?.[level - 1] || 0) >= 1;
+}
+
+export function trainAttr(save, attr, hits, level, opts = {}) {
   const cost = 12;
-  if (save.player.energy < cost) return false;
-  if (save.player.phase === "idle" && save.trainedIdle) return false;
+  if (!opts.free && save.player.energy < cost) return false;
+  if (!opts.free && save.player.phase === "idle" && save.trainedIdle) return false;
   ensureTrainLevels(save);
-  save.player.energy -= cost;
-  const level = save.player.trainLevel[attr];
+  const chosen = Math.max(1, Math.min(30, level || 1));
+  if (!levelUnlocked(save, attr, chosen)) return false;
+  if (!opts.free) save.player.energy -= cost;
   let gain = 0;
   if (hits >= 3) gain = 2;
   else if (hits === 2) gain = 1;
-  else if (hits === 1 && level <= 12) gain = 1;
+  else if (hits === 1 && chosen <= 12) gain = 1;
   save.player.attrs[attr] += gain;
-  if (hits >= 2 && level < 30) save.player.trainLevel[attr] = level + 1;
+  save.player.trainStars[attr][chosen] = Math.max(save.player.trainStars[attr][chosen] || 0, hits);
+  if (hits >= 1) save.player.trainLevel[attr] = Math.max(save.player.trainLevel[attr], Math.min(30, chosen + 1));
   refreshPlayer(save.player);
-  if (save.player.phase === "idle") save.trainedIdle = true;
+  if (!opts.free && save.player.phase === "idle") save.trainedIdle = true;
   bumpRel(save, "staff", 1);
-  return { gain, hits, level: save.player.trainLevel[attr] };
+  return { gain, hits, level: chosen, stars: save.player.trainStars[attr][chosen] };
+}
+
+export function rankingSpot(save) {
+  return Math.max(1, Math.round(540 - save.player.overall * 5.1 - save.player.seasonRating * 0.4));
 }
 
 export function effortCost(effort) {
